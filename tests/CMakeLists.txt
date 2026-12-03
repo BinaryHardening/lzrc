@@ -5,6 +5,8 @@ set(LZRC_TEST_SOURCES
     test_payload.cpp
     test_session.cpp
     test_strings.cpp
+    test_license_vault.cpp
+    test_timing.cpp
     test_capi.cpp)
 
 foreach(source IN LISTS LZRC_TEST_SOURCES)

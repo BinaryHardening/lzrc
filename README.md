@@ -27,7 +27,10 @@ ML-KEM-1024 is used strictly as a key encapsulation mechanism (1,568-byte encaps
 - Envelopes (`include/lzrc/envelope.hpp`): one-shot ML-KEM-1024 + HKDF-SHA-256 + ChaCha20-Poly1305 sealing for configurations, tokens, licenses, and small messages, with optional associated data.
 - Protected strings (`include/lzrc/strings.hpp`): build-time sealing of string literals and C++ source code generation (`protect_string_as_cpp_source`) so plaintext strings do not appear in compiled binaries.
 - Chunked payloads (`include/lzrc/payload.hpp`): authenticated multi-chunk sealing for larger binaries, sections, or resource blobs with per-chunk nonces and final-chunk binding.
+- Device-bound PQ licenses (`include/lzrc/license.hpp`): encrypted, authenticated software license entitlements bound to a product ID, optional device hash, validity window (`not_before` / `expires_at`), and 64-bit feature bitmask — keeping customer IDs, tiers, and flags confidential at rest.
+- In-memory encrypted asset vault (`include/lzrc/vault.hpp`): multi-asset `.lzvault` container for AI model weights, shaders, plugins, or rulesets that unseals individual named assets directly into zeroizing RAM (`SecureVector`) without writing plaintext to disk, with optional license-gated opening (`open_licensed_vault_entry`).
 - Sessions (`include/lzrc/session.hpp`): responder-authenticated ML-KEM-1024 handshake producing separate initiator-to-responder and responder-to-initiator traffic keys with monotonic sequence numbers for replay protection.
+- Constant-time verification (`tests/test_timing.cpp`): automated Welch's t-test (`dudect`-style) checking `constant_time_equal` and `mlkem1024_decapsulate` (valid vs implicit-rejection ciphertexts) in CI.
 - C ABI (`include/lzrc/lzrc.h`): flat `extern "C"` interface with structured `lzrc_error` reporting and explicit buffer/session lifetime management.
 - CLI (`tools/main.cpp`): `lzrc` binary for key generation, fingerprints, sealing and opening files or text, generating protected C++ string literals, and running a session handshake demo.
 
@@ -96,6 +99,15 @@ Run a local session round-trip check:
 
 ```sh
 lzrc session-demo --iterations 10
+```
+
+Issue and verify a device-bound, expiring license token and gate an encrypted asset vault on it:
+
+```sh
+lzrc license-issue --key recipient.pk --product vision-sdk --customer acme --device hw-id-01 --expires 1900000000 --features 0x05 --out acme.lic
+lzrc license-verify --key recipient.sk --in acme.lic --product vision-sdk --device hw-id-01 --features 0x05
+lzrc vault-pack --key recipient.pk --in model.onnx --name weights/model.onnx --out release.lzvault --label release-2026
+lzrc vault-unpack --key recipient.sk --in release.lzvault --name weights/model.onnx --out recovered.onnx --license acme.lic --product vision-sdk --device hw-id-01 --label release-2026
 ```
 
 ## Language bindings

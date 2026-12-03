@@ -11,9 +11,11 @@
 #include "lzrc/crypto.hpp"
 #include "lzrc/envelope.hpp"
 #include "lzrc/error.hpp"
+#include "lzrc/license.hpp"
 #include "lzrc/mlkem1024.hpp"
 #include "lzrc/payload.hpp"
 #include "lzrc/session.hpp"
+#include "lzrc/vault.hpp"
 
 using namespace lzrc;
 using namespace std;
@@ -443,6 +445,156 @@ int32_t lzrc_session_receive(lzrc_session* session,
 
 void lzrc_session_free(lzrc_session* session) {
     delete session;
+}
+
+int32_t lzrc_license_issue(const uint8_t* public_key,
+                           const char* product_id,
+                           const char* customer_id,
+                           const char* device_id,
+                           uint64_t issued_at,
+                           uint64_t not_before,
+                           uint64_t expires_at,
+                           uint64_t features,
+                           const char* metadata,
+                           lzrc_buffer* token_out,
+                           lzrc_error* error) {
+    clear_error(error);
+    if (public_key == nullptr || product_id == nullptr || customer_id == nullptr ||
+        token_out == nullptr) {
+        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_license_issue");
+        return -2;
+    }
+    License license;
+    license.product_id = product_id;
+    license.customer_id = customer_id;
+    if (device_id != nullptr) {
+        license.device_id = device_id;
+    }
+    license.issued_at = issued_at;
+    license.not_before = not_before;
+    license.expires_at = expires_at;
+    license.features = features;
+    if (metadata != nullptr) {
+        license.metadata = metadata;
+    }
+    auto sealed = issue_license(view(public_key, LZRC_PUBLIC_KEY_BYTES), license);
+    if (!sealed) {
+        return fail(error, sealed.error());
+    }
+    const int32_t status = copy_out(*sealed, token_out);
+    if (status != 0) {
+        set_error(error, ErrorCode::internal_error, "allocation failed");
+    }
+    return status;
+}
+
+int32_t lzrc_license_verify(const uint8_t* secret_key,
+                            const uint8_t* token,
+                            size_t token_len,
+                            const char* expected_product_id,
+                            const char* device_id,
+                            uint64_t now_unix,
+                            uint64_t required_features,
+                            uint64_t* features_out,
+                            uint64_t* expires_at_out,
+                            lzrc_buffer* customer_id_out,
+                            lzrc_error* error) {
+    clear_error(error);
+    if (secret_key == nullptr || token == nullptr || expected_product_id == nullptr) {
+        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_license_verify");
+        return -2;
+    }
+    auto verified = verify_license(view(secret_key, LZRC_SECRET_KEY_BYTES),
+                                   view(token, token_len),
+                                   expected_product_id,
+                                   device_id != nullptr ? string_view(device_id) : string_view{},
+                                   now_unix,
+                                   required_features);
+    if (!verified) {
+        return fail(error, verified.error());
+    }
+    if (features_out != nullptr) {
+        *features_out = verified->features;
+    }
+    if (expires_at_out != nullptr) {
+        *expires_at_out = verified->expires_at;
+    }
+    if (customer_id_out != nullptr) {
+        const int32_t status = copy_out(verified->customer_id, customer_id_out);
+        if (status != 0) {
+            set_error(error, ErrorCode::internal_error, "allocation failed");
+            return status;
+        }
+    }
+    return 0;
+}
+
+int32_t lzrc_vault_open_entry(const uint8_t* secret_key,
+                              const uint8_t* sealed_vault,
+                              size_t sealed_vault_len,
+                              const char* entry_name,
+                              const char* label,
+                              lzrc_buffer* output,
+                              lzrc_error* error) {
+    clear_error(error);
+    if (secret_key == nullptr || sealed_vault == nullptr || entry_name == nullptr ||
+        output == nullptr) {
+        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_vault_open_entry");
+        return -2;
+    }
+    auto opened = open_vault_entry(view(secret_key, LZRC_SECRET_KEY_BYTES),
+                                   view(sealed_vault, sealed_vault_len),
+                                   entry_name,
+                                   label != nullptr ? string_view(label) : string_view{});
+    if (!opened) {
+        return fail(error, opened.error());
+    }
+    const int32_t status = copy_out(*opened, output);
+    if (status != 0) {
+        set_error(error, ErrorCode::internal_error, "allocation failed");
+    }
+    return status;
+}
+
+int32_t lzrc_vault_open_licensed_entry(const uint8_t* secret_key,
+                                       const uint8_t* sealed_vault,
+                                       size_t sealed_vault_len,
+                                       const char* entry_name,
+                                       const uint8_t* license_token,
+                                       size_t license_token_len,
+                                       const char* expected_product_id,
+                                       const char* device_id,
+                                       uint64_t now_unix,
+                                       uint64_t required_features,
+                                       const char* label,
+                                       lzrc_buffer* output,
+                                       lzrc_error* error) {
+    clear_error(error);
+    if (secret_key == nullptr || sealed_vault == nullptr || entry_name == nullptr ||
+        license_token == nullptr || expected_product_id == nullptr || output == nullptr) {
+        set_error(error,
+                  ErrorCode::invalid_argument,
+                  "invalid argument to lzrc_vault_open_licensed_entry");
+        return -2;
+    }
+    auto opened = open_licensed_vault_entry(
+        view(secret_key, LZRC_SECRET_KEY_BYTES),
+        view(sealed_vault, sealed_vault_len),
+        entry_name,
+        view(license_token, license_token_len),
+        expected_product_id,
+        device_id != nullptr ? string_view(device_id) : string_view{},
+        now_unix,
+        required_features,
+        label != nullptr ? string_view(label) : string_view{});
+    if (!opened) {
+        return fail(error, opened.error());
+    }
+    const int32_t status = copy_out(*opened, output);
+    if (status != 0) {
+        set_error(error, ErrorCode::internal_error, "allocation failed");
+    }
+    return status;
 }
 
 } // extern "C"

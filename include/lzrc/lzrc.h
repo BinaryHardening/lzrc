@@ -147,6 +147,54 @@ LZRC_API int32_t lzrc_session_receive(lzrc_session* session,
 
 LZRC_API void lzrc_session_free(lzrc_session* session);
 
+/* Post-quantum device-bound & expiring license tokens. */
+LZRC_API int32_t lzrc_license_issue(const uint8_t* public_key,
+                                    const char* product_id,
+                                    const char* customer_id,
+                                    const char* device_id,
+                                    uint64_t issued_at,
+                                    uint64_t not_before,
+                                    uint64_t expires_at,
+                                    uint64_t features,
+                                    const char* metadata,
+                                    lzrc_buffer* token_out,
+                                    lzrc_error* error);
+
+LZRC_API int32_t lzrc_license_verify(const uint8_t* secret_key,
+                                     const uint8_t* token,
+                                     size_t token_len,
+                                     const char* expected_product_id,
+                                     const char* device_id,
+                                     uint64_t now_unix,
+                                     uint64_t required_features,
+                                     uint64_t* features_out,
+                                     uint64_t* expires_at_out,
+                                     lzrc_buffer* customer_id_out,
+                                     lzrc_error* error);
+
+/* In-memory post-quantum asset vault (.lzvault). */
+LZRC_API int32_t lzrc_vault_open_entry(const uint8_t* secret_key,
+                                       const uint8_t* sealed_vault,
+                                       size_t sealed_vault_len,
+                                       const char* entry_name,
+                                       const char* label,
+                                       lzrc_buffer* output,
+                                       lzrc_error* error);
+
+LZRC_API int32_t lzrc_vault_open_licensed_entry(const uint8_t* secret_key,
+                                                const uint8_t* sealed_vault,
+                                                size_t sealed_vault_len,
+                                                const char* entry_name,
+                                                const uint8_t* license_token,
+                                                size_t license_token_len,
+                                                const char* expected_product_id,
+                                                const char* device_id,
+                                                uint64_t now_unix,
+                                                uint64_t required_features,
+                                                const char* label,
+                                                lzrc_buffer* output,
+                                                lzrc_error* error);
+
 #ifdef __cplusplus
 }
 #endif

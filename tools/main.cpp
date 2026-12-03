@@ -13,11 +13,13 @@
 #include "lzrc/crypto.hpp"
 #include "lzrc/envelope.hpp"
 #include "lzrc/error.hpp"
+#include "lzrc/license.hpp"
 #include "lzrc/mlkem1024.hpp"
 #include "lzrc/payload.hpp"
 #include "lzrc/secure.hpp"
 #include "lzrc/session.hpp"
 #include "lzrc/strings.hpp"
+#include "lzrc/vault.hpp"
 
 using namespace lzrc;
 using namespace std;
@@ -89,8 +91,13 @@ void usage() {
         "  open         --key <sk> --in <file> --out <file> [--label <text>] [--payload]\n"
         "  seal-text    --key <pk> --text <text> [--label <text>] [--hex]\n"
         "  open-text    --key <sk> --blob <hex|base64> [--label <text>]\n"
-        "  protect      --key <pk> --text <text> [--label <text>] [--cpp <name>] [--out <file>]\n"
-        "  session-demo --iterations <n>\n"
+        "  protect        --key <pk> --text <text> [--label <text>] [--cpp <name>] [--out <file>]\n"
+        "  license-issue  --key <pk> --product <id> --customer <id> [--device <id>] [--expires <unix>] [--features <hex>] [--meta <text>] --out <file>\n"
+        "  license-verify --key <sk> --in <file> --product <id> [--device <id>] [--features <hex>]\n"
+        "  vault-pack     --key <pk> --in <file> --name <entry> --out <file> [--label <text>]\n"
+        "  vault-unpack   --key <sk> --in <file> --name <entry> --out <file> [--license <file> --product <id> --device <id>] [--label <text>]\n"
+        "  vault-list     --key <sk> --in <file> [--label <text>]\n"
+        "  session-demo   --iterations <n>\n"
         "\n"
         "Examples:\n"
         "  lzrc keygen --public recipient.pk --secret recipient.sk\n"
@@ -377,6 +384,191 @@ int command_session_demo(const map<string, string>& options) {
     return 0;
 }
 
+uint64_t parse_u64_option(const map<string, string>& options, const string& key, int base = 10) {
+    auto it = options.find(key);
+    if (it == options.end() || it->second.empty()) {
+        return 0;
+    }
+    return stoull(it->second, nullptr, base);
+}
+
+int command_license_issue(const map<string, string>& options) {
+    auto key_it = options.find("key");
+    auto prod_it = options.find("product");
+    auto cust_it = options.find("customer");
+    auto out_it = options.find("out");
+    if (key_it == options.end() || prod_it == options.end() ||
+        cust_it == options.end() || out_it == options.end()) {
+        cerr << "error: license-issue requires --key, --product, --customer, and --out\n";
+        return 2;
+    }
+    SecureVector public_key;
+    if (!read_file(key_it->second, public_key)) {
+        cerr << "error: failed to read public key\n";
+        return 1;
+    }
+    License license;
+    license.product_id = prod_it->second;
+    license.customer_id = cust_it->second;
+    if (auto it = options.find("device"); it != options.end()) license.device_id = it->second;
+    if (auto it = options.find("meta"); it != options.end()) license.metadata = it->second;
+    license.issued_at = parse_u64_option(options, "issued", 10);
+    license.not_before = parse_u64_option(options, "not-before", 10);
+    license.expires_at = parse_u64_option(options, "expires", 10);
+    license.features = parse_u64_option(options, "features", 16);
+
+    auto token = issue_license(public_key.as_span(), license);
+    if (!token) {
+        return report(token.error());
+    }
+    if (!write_file(out_it->second, token->as_span())) {
+        cerr << "error: failed to write license file\n";
+        return 1;
+    }
+    cout << "issued license token (" << token->size() << " bytes)\n";
+    return 0;
+}
+
+int command_license_verify(const map<string, string>& options) {
+    auto key_it = options.find("key");
+    auto in_it = options.find("in");
+    auto prod_it = options.find("product");
+    if (key_it == options.end() || in_it == options.end() || prod_it == options.end()) {
+        cerr << "error: license-verify requires --key, --in, and --product\n";
+        return 2;
+    }
+    SecureVector secret_key;
+    SecureVector token;
+    if (!read_file(key_it->second, secret_key) || !read_file(in_it->second, token)) {
+        cerr << "error: failed to read secret key or license token\n";
+        return 1;
+    }
+    const string device = options.contains("device") ? options.at("device") : "";
+    const uint64_t required = parse_u64_option(options, "features", 16);
+    const uint64_t now = parse_u64_option(options, "now", 10);
+
+    auto verified = verify_license(secret_key.as_span(), token.as_span(), prod_it->second, device, now, required);
+    if (!verified) {
+        return report(verified.error());
+    }
+    cout << "valid license: product=" << verified->product_id
+         << " customer=" << verified->customer_id
+         << " expires=" << verified->expires_at
+         << " features=0x" << hex << verified->features << dec << '\n';
+    return 0;
+}
+
+int command_vault_pack(const map<string, string>& options) {
+    auto key_it = options.find("key");
+    auto in_it = options.find("in");
+    auto name_it = options.find("name");
+    auto out_it = options.find("out");
+    if (key_it == options.end() || in_it == options.end() ||
+        name_it == options.end() || out_it == options.end()) {
+        cerr << "error: vault-pack requires --key, --in, --name, and --out\n";
+        return 2;
+    }
+    SecureVector public_key;
+    SecureVector data;
+    if (!read_file(key_it->second, public_key) || !read_file(in_it->second, data)) {
+        cerr << "error: failed to read public key or input asset\n";
+        return 1;
+    }
+    const string label = options.contains("label") ? options.at("label") : "";
+    vector<VaultEntry> entries;
+    entries.push_back(VaultEntry{name_it->second, move(data)});
+    auto sealed = seal_vault(public_key.as_span(), entries, label);
+    if (!sealed) {
+        return report(sealed.error());
+    }
+    if (!write_file(out_it->second, sealed->as_span())) {
+        cerr << "error: failed to write vault file\n";
+        return 1;
+    }
+    cout << "packed vault (" << sealed->size() << " bytes)\n";
+    return 0;
+}
+
+int command_vault_unpack(const map<string, string>& options) {
+    auto key_it = options.find("key");
+    auto in_it = options.find("in");
+    auto name_it = options.find("name");
+    auto out_it = options.find("out");
+    if (key_it == options.end() || in_it == options.end() ||
+        name_it == options.end() || out_it == options.end()) {
+        cerr << "error: vault-unpack requires --key, --in, --name, and --out\n";
+        return 2;
+    }
+    SecureVector secret_key;
+    SecureVector sealed;
+    if (!read_file(key_it->second, secret_key) || !read_file(in_it->second, sealed)) {
+        cerr << "error: failed to read secret key or vault file\n";
+        return 1;
+    }
+    const string label = options.contains("label") ? options.at("label") : "";
+    Result<SecureVector> opened = unexpected(Error(ErrorCode::internal_error, "uninitialized"));
+
+    if (auto lic_it = options.find("license"); lic_it != options.end()) {
+        auto prod_it = options.find("product");
+        if (prod_it == options.end()) {
+            cerr << "error: --license requires --product\n";
+            return 2;
+        }
+        SecureVector token;
+        if (!read_file(lic_it->second, token)) {
+            cerr << "error: failed to read license file\n";
+            return 1;
+        }
+        const string device = options.contains("device") ? options.at("device") : "";
+        const uint64_t required = parse_u64_option(options, "features", 16);
+        const uint64_t now = parse_u64_option(options, "now", 10);
+        opened = open_licensed_vault_entry(secret_key.as_span(),
+                                           sealed.as_span(),
+                                           name_it->second,
+                                           token.as_span(),
+                                           prod_it->second,
+                                           device,
+                                           now,
+                                           required,
+                                           label);
+    } else {
+        opened = open_vault_entry(secret_key.as_span(), sealed.as_span(), name_it->second, label);
+    }
+    if (!opened) {
+        return report(opened.error());
+    }
+    if (!write_file(out_it->second, opened->as_span())) {
+        cerr << "error: failed to write output asset\n";
+        return 1;
+    }
+    cout << "unpacked " << name_it->second << " (" << opened->size() << " bytes)\n";
+    return 0;
+}
+
+int command_vault_list(const map<string, string>& options) {
+    auto key_it = options.find("key");
+    auto in_it = options.find("in");
+    if (key_it == options.end() || in_it == options.end()) {
+        cerr << "error: vault-list requires --key and --in\n";
+        return 2;
+    }
+    SecureVector secret_key;
+    SecureVector sealed;
+    if (!read_file(key_it->second, secret_key) || !read_file(in_it->second, sealed)) {
+        cerr << "error: failed to read secret key or vault file\n";
+        return 1;
+    }
+    const string label = options.contains("label") ? options.at("label") : "";
+    auto entries = list_vault(secret_key.as_span(), sealed.as_span(), label);
+    if (!entries) {
+        return report(entries.error());
+    }
+    for (const auto& entry : *entries) {
+        cout << entry.name << '\t' << entry.size << '\n';
+    }
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -403,6 +595,11 @@ int main(int argc, char** argv) {
     if (command == "seal-text") return command_seal_text(options);
     if (command == "open-text") return command_open_text(options);
     if (command == "protect") return command_protect(options);
+    if (command == "license-issue") return command_license_issue(options);
+    if (command == "license-verify") return command_license_verify(options);
+    if (command == "vault-pack") return command_vault_pack(options);
+    if (command == "vault-unpack") return command_vault_unpack(options);
+    if (command == "vault-list") return command_vault_list(options);
     if (command == "session-demo") return command_session_demo(options);
 
     cerr << "error: unknown command: " << command << '\n';
