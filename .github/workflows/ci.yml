@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Setup Go
+        if: runner.os != 'Windows'
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Configure CMake
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build native library, CLI, and tests
+        run: cmake --build build --config Release --parallel
+
+      - name: Run C++ and CLI tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Test Rust bindings
+        working-directory: bindings/rust
+        run: cargo test --verbose
+
+      - name: Test Go bindings
+        if: runner.os != 'Windows'
+        working-directory: bindings/go
+        run: go test -v ./...
+
+      - name: Test C# bindings (Linux)
+        if: runner.os == 'Linux'
+        env:
+          LZRC_LIBRARY: ${{ github.workspace }}/build/liblzrc.so
+        run: dotnet run --project bindings/csharp/tests/Lzrc.Tests.csproj
+
+      - name: Test C# bindings (macOS)
+        if: runner.os == 'macOS'
+        env:
+          LZRC_LIBRARY: ${{ github.workspace }}/build/liblzrc.dylib
+        run: dotnet run --project bindings/csharp/tests/Lzrc.Tests.csproj
+
+      - name: Test C# bindings (Windows)
+        if: runner.os == 'Windows'
+        env:
+          LZRC_LIBRARY: ${{ github.workspace }}\build\Release\lzrc.dll
+        run: dotnet run --project bindings/csharp/tests/Lzrc.Tests.csproj
+
+      - name: Test Python bindings (Linux)
+        if: runner.os == 'Linux'
+        env:
+          LZRC_LIBRARY: ${{ github.workspace }}/build/liblzrc.so
+        run: python3 -m unittest discover -s bindings/python -v
+
+      - name: Test Python bindings (macOS)
+        if: runner.os == 'macOS'
+        env:
+          LZRC_LIBRARY: ${{ github.workspace }}/build/liblzrc.dylib
+        run: python3 -m unittest discover -s bindings/python -v
+
+      - name: Test Python bindings (Windows)
+        if: runner.os == 'Windows'
+        env:
+          LZRC_LIBRARY: ${{ github.workspace }}\build\Release\lzrc.dll
+        run: python -m unittest discover -s bindings/python -v
+
+  sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure with ASan and UBSan
+        run: cmake -S . -B build-san -DCMAKE_BUILD_TYPE=Debug -DLZRC_ENABLE_SANITIZERS=ON
+
+      - name: Build
+        run: cmake --build build-san --parallel
+
+      - name: Run tests under sanitizers
+        run: ctest --test-dir build-san --output-on-failure

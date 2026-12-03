@@ -1,0 +1,136 @@
+# LZRC-MLKEM
+
+LZRC-MLKEM is a C++23 software protection library built around FIPS 203 ML-KEM-1024. It provides authenticated envelope encryption, build-time string protection, chunked payload sealing, a mutually keyed session protocol, a command-line tool, and a stable C ABI with bindings for Rust, Go, C#, and Python.
+
+The design is informed by the analysis of Operation FlashHole documented in `x86byte/lazarus-mlkem-delivery`. Instead of combining bare block ciphers with raw KEM outputs, LZRC-MLKEM derives purpose-separated keys with HKDF-SHA-256, authenticates every message and record with ChaCha20-Poly1305, binds protocol headers and associated data into the authentication tag, and zeroizes secret buffers on release.
+
+## Design overview
+
+ML-KEM-1024 is used strictly as a key encapsulation mechanism (1,568-byte encapsulation key, 3,168-byte decapsulation key, 1,568-byte ciphertext, 32-byte shared secret). All symmetric protection is built on top of it:
+
+- Key encapsulation: FIPS 203 ML-KEM-1024 validated against NIST ACVP test vectors.
+- Key derivation: HKDF-SHA-256 with domain separation labels and transcript/ciphertext binding.
+- Authenticated encryption: ChaCha20-Poly1305 (RFC 8439) with constant-time tag verification.
+- Memory hygiene: `SecureVector` and fixed-size secret containers wipe memory before deallocation.
+- C++23 style: standard library error handling with `std::expected` (`Result<T>`), `std::span`, and `using namespace std;` inside library namespaces and translation units to keep call sites concise.
+
+## Capabilities
+
+- Envelopes (`include/lzrc/envelope.hpp`): one-shot ML-KEM-1024 + HKDF-SHA-256 + ChaCha20-Poly1305 sealing for configurations, tokens, licenses, and small messages, with optional associated data.
+- Protected strings (`include/lzrc/strings.hpp`): build-time sealing of string literals and C++ source code generation (`protect_string_as_cpp_source`) so plaintext strings do not appear in compiled binaries.
+- Chunked payloads (`include/lzrc/payload.hpp`): authenticated multi-chunk sealing for larger binaries, sections, or resource blobs with per-chunk nonces and final-chunk binding.
+- Sessions (`include/lzrc/session.hpp`): responder-authenticated ML-KEM-1024 handshake producing separate initiator-to-responder and responder-to-initiator traffic keys with monotonic sequence numbers for replay protection.
+- C ABI (`include/lzrc/lzrc.h`): flat `extern "C"` interface with structured `lzrc_error` reporting and explicit buffer/session lifetime management.
+- CLI (`tools/main.cpp`): `lzrc` binary for key generation, fingerprints, sealing and opening files or text, generating protected C++ string literals, and running a session handshake demo.
+
+## Building
+
+Requirements:
+
+- CMake 3.25 or newer
+- A C++23 compiler (MSVC 2022 17.8+, GCC 13+, or Clang 17+ / Xcode 16+)
+
+Configure, build, and run the C++ and CLI tests:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+```
+
+To enable AddressSanitizer and UndefinedBehaviorSanitizer on Linux or macOS:
+
+```sh
+cmake -S . -B build-san -DCMAKE_BUILD_TYPE=Debug -DLZRC_ENABLE_SANITIZERS=ON
+cmake --build build-san
+ctest --test-dir build-san --output-on-failure
+```
+
+## CLI usage
+
+Generate an ML-KEM-1024 key pair:
+
+```sh
+lzrc keygen --public recipient.pk --secret recipient.sk
+```
+
+Seal and open a payload file:
+
+```sh
+lzrc seal --key recipient.pk --in payload.bin --out payload.lzrc --label "release-1.0" --payload
+lzrc open --key recipient.sk --in payload.lzrc --out payload.out --label "release-1.0" --payload
+```
+
+Generate a C++ byte array for a build-time protected string:
+
+```sh
+lzrc protect --key recipient.pk --text "https://license.example.internal" --label "endpoint" --cpp kEndpointBlob
+```
+
+Run a local session round-trip check:
+
+```sh
+lzrc session-demo --iterations 10
+```
+
+## Language bindings
+
+All bindings wrap the C ABI declared in `include/lzrc/lzrc.h` and expose key generation, fingerprints, envelopes, chunked payloads, base64 helpers, and authenticated sessions.
+
+### Rust
+
+Location: `bindings/rust`
+
+Build the native library first (or let `build.rs` invoke CMake automatically), then run:
+
+```sh
+cd bindings/rust
+cargo test
+```
+
+Set `LZRC_LIBRARY_DIR` to override where `build.rs` searches for `lzrc_static` or `lzrc`. On Windows with a `windows-gnu` Rust toolchain, `build.rs` links dynamically against `lzrc.dll` so ensure `build/Release` is on `PATH`.
+
+### Go
+
+Location: `bindings/go`
+
+Build the native library first, then run with cgo enabled:
+
+```sh
+cd bindings/go
+go test -v ./...
+```
+
+On Linux and macOS, cgo links against `build/liblzrc_static.a`. On Windows, cgo requires a GCC/MinGW toolchain matching the built library.
+
+### C# (.NET 8)
+
+Location: `bindings/csharp`
+
+Build the shared library (`lzrc.dll`, `liblzrc.so`, or `liblzrc.dylib`), point `LZRC_LIBRARY` to it, and run the test executable:
+
+```sh
+LZRC_LIBRARY=/path/to/liblzrc.so dotnet run --project bindings/csharp/tests/Lzrc.Tests.csproj
+```
+
+### Python
+
+Location: `bindings/python`
+
+Uses standard-library `ctypes` with no external dependencies. Point `LZRC_LIBRARY` to the shared library if it is not in the default `build/` location:
+
+```sh
+python3 -m unittest discover -s bindings/python -v
+```
+
+## Security model and limitations
+
+ML-KEM-1024 protects confidentiality against adversaries who record ciphertext today and attempt decryption with a future quantum computer. It does not solve endpoint key custody on its own.
+
+If a decapsulation key is embedded directly inside a distributed binary, an analyst with access to that binary can recover the key at runtime. For production software protection, keep decapsulation keys off-device (for example in a license server, HSM, or hardware-backed enclave) or provision short-lived per-device keys over an authenticated channel.
+
+See `SECURITY.md` for vulnerability reporting instructions.
+
+## License
+
+MIT. See `LICENSE`. Third-party FIPS 203 ML-KEM reference sources in `third_party/mlkem/` retain their original public-domain / MIT notices in `third_party/mlkem/LICENSE`.

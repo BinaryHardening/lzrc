@@ -1,0 +1,8 @@
+[package]
+name = "lzrc-mlkem"
+version = "0.1.0"
+edition = "2021"
+description = "Rust bindings for the LZRC-MLKEM C ABI"
+license = "MIT"
+
+[dependencies]

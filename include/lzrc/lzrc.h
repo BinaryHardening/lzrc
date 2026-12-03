@@ -1,0 +1,142 @@
+/* lzrc-mlkem C ABI.
+ *
+ * Every function that can fail reports through lzrc_error. A zero return value
+ * means success. Buffers returned through lzrc_buffer must be released with
+ * lzrc_buffer_free. Secret keys and opened plaintext are zeroized before they
+ * are released.
+ */
+#ifndef LZRC_MLKEM_H
+#define LZRC_MLKEM_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define LZRC_PUBLIC_KEY_BYTES 1568
+#define LZRC_SECRET_KEY_BYTES 3168
+#define LZRC_CIPHERTEXT_BYTES 1568
+#define LZRC_SHARED_SECRET_BYTES 32
+#define LZRC_SEED_BYTES 64
+#define LZRC_ERROR_MESSAGE_BYTES 256
+
+typedef struct lzrc_error {
+    int32_t code;
+    char message[LZRC_ERROR_MESSAGE_BYTES];
+} lzrc_error;
+
+typedef struct lzrc_buffer {
+    uint8_t* data;
+    size_t len;
+} lzrc_buffer;
+
+typedef struct lzrc_session lzrc_session;
+
+const char* lzrc_version(void);
+
+void lzrc_buffer_free(lzrc_buffer buffer);
+
+int32_t lzrc_keypair_generate(uint8_t* public_key,
+                              uint8_t* secret_key,
+                              lzrc_error* error);
+
+int32_t lzrc_keypair_from_seed(const uint8_t* seed,
+                               uint8_t* public_key,
+                               uint8_t* secret_key,
+                               lzrc_error* error);
+
+int32_t lzrc_public_key_fingerprint(const uint8_t* public_key,
+                                    uint8_t* fingerprint,
+                                    lzrc_error* error);
+
+int32_t lzrc_public_key_validate(const uint8_t* public_key);
+
+int32_t lzrc_secret_key_validate(const uint8_t* secret_key);
+
+int32_t lzrc_seal_envelope(const uint8_t* public_key,
+                           const uint8_t* plaintext,
+                           size_t plaintext_len,
+                           const uint8_t* associated_data,
+                           size_t associated_data_len,
+                           lzrc_buffer* output,
+                           lzrc_error* error);
+
+int32_t lzrc_open_envelope(const uint8_t* secret_key,
+                           const uint8_t* envelope,
+                           size_t envelope_len,
+                           const uint8_t* associated_data,
+                           size_t associated_data_len,
+                           lzrc_buffer* output,
+                           lzrc_error* error);
+
+int32_t lzrc_seal_payload(const uint8_t* public_key,
+                          const uint8_t* plaintext,
+                          size_t plaintext_len,
+                          const uint8_t* associated_data,
+                          size_t associated_data_len,
+                          lzrc_buffer* output,
+                          lzrc_error* error);
+
+int32_t lzrc_open_payload(const uint8_t* secret_key,
+                          const uint8_t* sealed_payload,
+                          size_t sealed_len,
+                          const uint8_t* associated_data,
+                          size_t associated_data_len,
+                          lzrc_buffer* output,
+                          lzrc_error* error);
+
+int32_t lzrc_base64_encode(const uint8_t* data,
+                           size_t data_len,
+                           lzrc_buffer* output,
+                           lzrc_error* error);
+
+int32_t lzrc_base64_decode(const char* text,
+                           size_t text_len,
+                           lzrc_buffer* output,
+                           lzrc_error* error);
+
+int32_t lzrc_hex_encode(const uint8_t* data,
+                        size_t data_len,
+                        lzrc_buffer* output,
+                        lzrc_error* error);
+
+/* Initiator side. Returns a client hello and a session handle. */
+int32_t lzrc_session_initiate(const uint8_t* responder_public_key,
+                              lzrc_buffer* client_hello,
+                              lzrc_session** session,
+                              lzrc_error* error);
+
+/* Responder side. Returns a server reply and an established session handle. */
+int32_t lzrc_session_accept(const uint8_t* responder_secret_key,
+                            const uint8_t* client_hello,
+                            size_t client_hello_len,
+                            lzrc_buffer* server_reply,
+                            lzrc_session** session,
+                            lzrc_error* error);
+
+int32_t lzrc_session_finish(lzrc_session* session,
+                            const uint8_t* server_reply,
+                            size_t server_reply_len,
+                            lzrc_error* error);
+
+int32_t lzrc_session_send(lzrc_session* session,
+                          const uint8_t* plaintext,
+                          size_t plaintext_len,
+                          lzrc_buffer* record,
+                          lzrc_error* error);
+
+int32_t lzrc_session_receive(lzrc_session* session,
+                             const uint8_t* record,
+                             size_t record_len,
+                             lzrc_buffer* plaintext,
+                             lzrc_error* error);
+
+void lzrc_session_free(lzrc_session* session);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* LZRC_MLKEM_H */
