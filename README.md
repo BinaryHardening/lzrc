@@ -1,8 +1,14 @@
-# LZRC-MLKEM
+# lzrc
 
-LZRC-MLKEM is a C++23 software protection library built around FIPS 203 ML-KEM-1024. It provides authenticated envelope encryption, build-time string protection, chunked payload sealing, a mutually keyed session protocol, a command-line tool, and a stable C ABI with bindings for Rust, Go, C#, and Python.
+`lzrc` is a C++23 post-quantum software protection library built around FIPS 203 ML-KEM-1024. It provides authenticated envelope encryption, build-time string protection, chunked payload sealing, a mutually keyed session protocol, a command-line tool, and a stable C ABI with bindings for Rust, Go, C#, and Python.
 
-The design is informed by the analysis of Operation FlashHole documented in https://github.com/x86byte/LZRC-MLKEM-Delivery. Instead of combining bare block ciphers with raw KEM outputs, LZRC-MLKEM derives purpose-separated keys with HKDF-SHA-256, authenticates every message and record with ChaCha20-Poly1305, binds protocol headers and associated data into the authentication tag, and zeroizes secret buffers on release.
+## Background and naming
+
+The name `lzrc` comes from the research that motivated the library: a technical analysis of how the Lazarus Group used ML-KEM-1024 in Operation FlashHole to protect payload delivery against harvest-now-decrypt-later collection. The full technical research report, protocol breakdown, detection notes, and standalone C++23 usage example are published at:
+
+https://github.com/x86byte/LZRC-MLKEM
+
+`lzrc` is a defensive engineering response to that technique, not a reproduction of the malware tooling. Instead of combining bare block ciphers with raw KEM outputs, `lzrc` derives purpose-separated keys with HKDF-SHA-256, authenticates every message and record with ChaCha20-Poly1305, binds protocol headers and associated data into the authentication tag, and zeroizes secret buffers on release.
 
 ## Design overview
 
@@ -27,13 +33,13 @@ ML-KEM-1024 is used strictly as a key encapsulation mechanism (1,568-byte encaps
 
 Prebuilt release archives (headers, shared and static libraries, CMake package config, `lzrc` CLI, language bindings, and `SHA256SUMS.txt`) are published on GitHub Releases:
 
-https://github.com/BinaryHardening/LZRC-MLKEM/releases
+https://github.com/BinaryHardening/lzrc/releases
 
 To build from source, clone the repository:
 
 ```sh
-git clone https://github.com/BinaryHardening/LZRC-MLKEM.git
-cd LZRC-MLKEM
+git clone https://github.com/BinaryHardening/lzrc.git
+cd lzrc
 ```
 
 Requirements:

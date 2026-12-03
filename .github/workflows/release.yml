@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           TAG="${GITHUB_REF_NAME}"
-          PKG_NAME="lzrc-mlkem-${TAG}-${{ matrix.target }}"
+          PKG_NAME="lzrc-${TAG}-${{ matrix.target }}"
           STAGE="${RUNNER_TEMP}/${PKG_NAME}"
           mkdir -p "${STAGE}"
           cmake --install build --config Release --prefix "${STAGE}"
@@ -84,6 +84,6 @@ jobs:
             gh release upload "${GITHUB_REF_NAME}" dist/* --clobber
           else
             gh release create "${GITHUB_REF_NAME}" dist/* \
-              --title "LZRC-MLKEM ${GITHUB_REF_NAME}" \
+              --title "lzrc ${GITHUB_REF_NAME}" \
               --generate-notes
           fi

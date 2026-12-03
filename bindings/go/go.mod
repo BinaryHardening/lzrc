@@ -1,3 +1,3 @@
-module github.com/BinaryHardening/lzrc-mlkem/bindings/go
+module github.com/BinaryHardening/lzrc/bindings/go
 
 go 1.22
