@@ -11,6 +11,18 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#if defined(_WIN32)
+#  if defined(LZRC_BUILDING_DLL)
+#    define LZRC_API __declspec(dllexport)
+#  else
+#    define LZRC_API
+#  endif
+#elif defined(__GNUC__) || defined(__clang__)
+#  define LZRC_API __attribute__((visibility("default")))
+#else
+#  define LZRC_API
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -34,106 +46,106 @@ typedef struct lzrc_buffer {
 
 typedef struct lzrc_session lzrc_session;
 
-const char* lzrc_version(void);
+LZRC_API const char* lzrc_version(void);
 
-void lzrc_buffer_free(lzrc_buffer buffer);
+LZRC_API void lzrc_buffer_free(lzrc_buffer buffer);
 
-int32_t lzrc_keypair_generate(uint8_t* public_key,
-                              uint8_t* secret_key,
-                              lzrc_error* error);
+LZRC_API int32_t lzrc_keypair_generate(uint8_t* public_key,
+                                       uint8_t* secret_key,
+                                       lzrc_error* error);
 
-int32_t lzrc_keypair_from_seed(const uint8_t* seed,
-                               uint8_t* public_key,
-                               uint8_t* secret_key,
-                               lzrc_error* error);
+LZRC_API int32_t lzrc_keypair_from_seed(const uint8_t* seed,
+                                        uint8_t* public_key,
+                                        uint8_t* secret_key,
+                                        lzrc_error* error);
 
-int32_t lzrc_public_key_fingerprint(const uint8_t* public_key,
-                                    uint8_t* fingerprint,
+LZRC_API int32_t lzrc_public_key_fingerprint(const uint8_t* public_key,
+                                             uint8_t* fingerprint,
+                                             lzrc_error* error);
+
+LZRC_API int32_t lzrc_public_key_validate(const uint8_t* public_key);
+
+LZRC_API int32_t lzrc_secret_key_validate(const uint8_t* secret_key);
+
+LZRC_API int32_t lzrc_seal_envelope(const uint8_t* public_key,
+                                    const uint8_t* plaintext,
+                                    size_t plaintext_len,
+                                    const uint8_t* associated_data,
+                                    size_t associated_data_len,
+                                    lzrc_buffer* output,
                                     lzrc_error* error);
 
-int32_t lzrc_public_key_validate(const uint8_t* public_key);
+LZRC_API int32_t lzrc_open_envelope(const uint8_t* secret_key,
+                                    const uint8_t* envelope,
+                                    size_t envelope_len,
+                                    const uint8_t* associated_data,
+                                    size_t associated_data_len,
+                                    lzrc_buffer* output,
+                                    lzrc_error* error);
 
-int32_t lzrc_secret_key_validate(const uint8_t* secret_key);
+LZRC_API int32_t lzrc_seal_payload(const uint8_t* public_key,
+                                   const uint8_t* plaintext,
+                                   size_t plaintext_len,
+                                   const uint8_t* associated_data,
+                                   size_t associated_data_len,
+                                   lzrc_buffer* output,
+                                   lzrc_error* error);
 
-int32_t lzrc_seal_envelope(const uint8_t* public_key,
-                           const uint8_t* plaintext,
-                           size_t plaintext_len,
-                           const uint8_t* associated_data,
-                           size_t associated_data_len,
-                           lzrc_buffer* output,
-                           lzrc_error* error);
+LZRC_API int32_t lzrc_open_payload(const uint8_t* secret_key,
+                                   const uint8_t* sealed_payload,
+                                   size_t sealed_len,
+                                   const uint8_t* associated_data,
+                                   size_t associated_data_len,
+                                   lzrc_buffer* output,
+                                   lzrc_error* error);
 
-int32_t lzrc_open_envelope(const uint8_t* secret_key,
-                           const uint8_t* envelope,
-                           size_t envelope_len,
-                           const uint8_t* associated_data,
-                           size_t associated_data_len,
-                           lzrc_buffer* output,
-                           lzrc_error* error);
+LZRC_API int32_t lzrc_base64_encode(const uint8_t* data,
+                                    size_t data_len,
+                                    lzrc_buffer* output,
+                                    lzrc_error* error);
 
-int32_t lzrc_seal_payload(const uint8_t* public_key,
-                          const uint8_t* plaintext,
-                          size_t plaintext_len,
-                          const uint8_t* associated_data,
-                          size_t associated_data_len,
-                          lzrc_buffer* output,
-                          lzrc_error* error);
+LZRC_API int32_t lzrc_base64_decode(const char* text,
+                                    size_t text_len,
+                                    lzrc_buffer* output,
+                                    lzrc_error* error);
 
-int32_t lzrc_open_payload(const uint8_t* secret_key,
-                          const uint8_t* sealed_payload,
-                          size_t sealed_len,
-                          const uint8_t* associated_data,
-                          size_t associated_data_len,
-                          lzrc_buffer* output,
-                          lzrc_error* error);
-
-int32_t lzrc_base64_encode(const uint8_t* data,
-                           size_t data_len,
-                           lzrc_buffer* output,
-                           lzrc_error* error);
-
-int32_t lzrc_base64_decode(const char* text,
-                           size_t text_len,
-                           lzrc_buffer* output,
-                           lzrc_error* error);
-
-int32_t lzrc_hex_encode(const uint8_t* data,
-                        size_t data_len,
-                        lzrc_buffer* output,
-                        lzrc_error* error);
+LZRC_API int32_t lzrc_hex_encode(const uint8_t* data,
+                                 size_t data_len,
+                                 lzrc_buffer* output,
+                                 lzrc_error* error);
 
 /* Initiator side. Returns a client hello and a session handle. */
-int32_t lzrc_session_initiate(const uint8_t* responder_public_key,
-                              lzrc_buffer* client_hello,
-                              lzrc_session** session,
-                              lzrc_error* error);
+LZRC_API int32_t lzrc_session_initiate(const uint8_t* responder_public_key,
+                                       lzrc_buffer* client_hello,
+                                       lzrc_session** session,
+                                       lzrc_error* error);
 
 /* Responder side. Returns a server reply and an established session handle. */
-int32_t lzrc_session_accept(const uint8_t* responder_secret_key,
-                            const uint8_t* client_hello,
-                            size_t client_hello_len,
-                            lzrc_buffer* server_reply,
-                            lzrc_session** session,
-                            lzrc_error* error);
+LZRC_API int32_t lzrc_session_accept(const uint8_t* responder_secret_key,
+                                     const uint8_t* client_hello,
+                                     size_t client_hello_len,
+                                     lzrc_buffer* server_reply,
+                                     lzrc_session** session,
+                                     lzrc_error* error);
 
-int32_t lzrc_session_finish(lzrc_session* session,
-                            const uint8_t* server_reply,
-                            size_t server_reply_len,
-                            lzrc_error* error);
+LZRC_API int32_t lzrc_session_finish(lzrc_session* session,
+                                     const uint8_t* server_reply,
+                                     size_t server_reply_len,
+                                     lzrc_error* error);
 
-int32_t lzrc_session_send(lzrc_session* session,
-                          const uint8_t* plaintext,
-                          size_t plaintext_len,
-                          lzrc_buffer* record,
-                          lzrc_error* error);
+LZRC_API int32_t lzrc_session_send(lzrc_session* session,
+                                   const uint8_t* plaintext,
+                                   size_t plaintext_len,
+                                   lzrc_buffer* record,
+                                   lzrc_error* error);
 
-int32_t lzrc_session_receive(lzrc_session* session,
-                             const uint8_t* record,
-                             size_t record_len,
-                             lzrc_buffer* plaintext,
-                             lzrc_error* error);
+LZRC_API int32_t lzrc_session_receive(lzrc_session* session,
+                                      const uint8_t* record,
+                                      size_t record_len,
+                                      lzrc_buffer* plaintext,
+                                      lzrc_error* error);
 
-void lzrc_session_free(lzrc_session* session);
+LZRC_API void lzrc_session_free(lzrc_session* session);
 
 #ifdef __cplusplus
 }

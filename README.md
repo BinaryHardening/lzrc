@@ -2,7 +2,7 @@
 
 LZRC-MLKEM is a C++23 software protection library built around FIPS 203 ML-KEM-1024. It provides authenticated envelope encryption, build-time string protection, chunked payload sealing, a mutually keyed session protocol, a command-line tool, and a stable C ABI with bindings for Rust, Go, C#, and Python.
 
-The design is informed by the analysis of Operation FlashHole documented in `x86byte/lazarus-mlkem-delivery`. Instead of combining bare block ciphers with raw KEM outputs, LZRC-MLKEM derives purpose-separated keys with HKDF-SHA-256, authenticates every message and record with ChaCha20-Poly1305, binds protocol headers and associated data into the authentication tag, and zeroizes secret buffers on release.
+The design is informed by the analysis of Operation FlashHole documented in `x86byte/LZRC-MLKEM-Delivery`. Instead of combining bare block ciphers with raw KEM outputs, LZRC-MLKEM derives purpose-separated keys with HKDF-SHA-256, authenticates every message and record with ChaCha20-Poly1305, binds protocol headers and associated data into the authentication tag, and zeroizes secret buffers on release.
 
 ## Design overview
 

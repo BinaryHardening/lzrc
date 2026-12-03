@@ -1,5 +1,6 @@
 #include "lzrc/strings.hpp"
 
+#include <cstdint>
 #include <cstring>
 
 #include "lzrc/base64.hpp"
