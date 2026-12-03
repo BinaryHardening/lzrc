@@ -2,7 +2,7 @@
 
 LZRC-MLKEM is a C++23 software protection library built around FIPS 203 ML-KEM-1024. It provides authenticated envelope encryption, build-time string protection, chunked payload sealing, a mutually keyed session protocol, a command-line tool, and a stable C ABI with bindings for Rust, Go, C#, and Python.
 
-The design is informed by the analysis of Operation FlashHole documented in `x86byte/LZRC-MLKEM-Delivery`. Instead of combining bare block ciphers with raw KEM outputs, LZRC-MLKEM derives purpose-separated keys with HKDF-SHA-256, authenticates every message and record with ChaCha20-Poly1305, binds protocol headers and associated data into the authentication tag, and zeroizes secret buffers on release.
+The design is informed by the analysis of Operation FlashHole documented in https://github.com/x86byte/LZRC-MLKEM-Delivery. Instead of combining bare block ciphers with raw KEM outputs, LZRC-MLKEM derives purpose-separated keys with HKDF-SHA-256, authenticates every message and record with ChaCha20-Poly1305, binds protocol headers and associated data into the authentication tag, and zeroizes secret buffers on release.
 
 ## Design overview
 
@@ -23,7 +23,18 @@ ML-KEM-1024 is used strictly as a key encapsulation mechanism (1,568-byte encaps
 - C ABI (`include/lzrc/lzrc.h`): flat `extern "C"` interface with structured `lzrc_error` reporting and explicit buffer/session lifetime management.
 - CLI (`tools/main.cpp`): `lzrc` binary for key generation, fingerprints, sealing and opening files or text, generating protected C++ string literals, and running a session handshake demo.
 
-## Building
+## Installation and building
+
+Prebuilt release archives (headers, shared and static libraries, CMake package config, `lzrc` CLI, language bindings, and `SHA256SUMS.txt`) are published on GitHub Releases:
+
+https://github.com/BinaryHardening/LZRC-MLKEM/releases
+
+To build from source, clone the repository:
+
+```sh
+git clone https://github.com/BinaryHardening/LZRC-MLKEM.git
+cd LZRC-MLKEM
+```
 
 Requirements:
 
@@ -36,6 +47,12 @@ Configure, build, and run the C++ and CLI tests:
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
+```
+
+To install headers, libraries, CLI, and CMake targets for downstream projects (`find_package(lzrc-mlkem REQUIRED)`):
+
+```sh
+cmake --install build --config Release --prefix /path/to/install
 ```
 
 To enable AddressSanitizer and UndefinedBehaviorSanitizer on Linux or macOS:
