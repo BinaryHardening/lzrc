@@ -78,6 +78,7 @@ fn main() {
         println!("cargo:rustc-link-lib=static=lzrc_static");
         if target_os == "windows" {
             println!("cargo:rustc-link-lib=dylib=bcrypt");
+            println!("cargo:rustc-link-lib=dylib=ws2_32");
         } else if target_os == "macos" {
             println!("cargo:rustc-link-lib=dylib=c++");
         } else {

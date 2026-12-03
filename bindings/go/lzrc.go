@@ -4,7 +4,7 @@ package lzrc
 #cgo CFLAGS: -I${SRCDIR}/../../include
 #cgo linux LDFLAGS: -L${SRCDIR}/../../build -llzrc_static -lstdc++ -lpthread
 #cgo darwin LDFLAGS: -L${SRCDIR}/../../build -llzrc_static -lc++
-#cgo windows LDFLAGS: -L${SRCDIR}/../../build/Release -llzrc_static -lbcrypt
+#cgo windows LDFLAGS: -L${SRCDIR}/../../build/Release -llzrc_static -lbcrypt -lws2_32
 #include <stdlib.h>
 #include <lzrc/lzrc.h>
 */

@@ -19,6 +19,7 @@
 #include "lzrc/secure.hpp"
 #include "lzrc/session.hpp"
 #include "lzrc/strings.hpp"
+#include "lzrc/transport.hpp"
 #include "lzrc/vault.hpp"
 
 using namespace lzrc;
@@ -97,6 +98,8 @@ void usage() {
         "  vault-pack     --key <pk> --in <file> --name <entry> --out <file> [--label <text>]\n"
         "  vault-unpack   --key <sk> --in <file> --name <entry> --out <file> [--license <file> --product <id> --device <id>] [--label <text>]\n"
         "  vault-list     --key <sk> --in <file> [--label <text>]\n"
+        "  serve          --key <sk> --listen <host:port>\n"
+        "  connect        --key <pk> --host <host:port> --message <text>\n"
         "  session-demo   --iterations <n>\n"
         "\n"
         "Examples:\n"
@@ -569,6 +572,85 @@ int command_vault_list(const map<string, string>& options) {
     return 0;
 }
 
+bool split_host_port(string_view spec, string& host, uint16_t& port) {
+    const size_t colon = spec.rfind(':');
+    if (colon == string_view::npos || colon == 0 || colon + 1 >= spec.size()) {
+        return false;
+    }
+    host = string(spec.substr(0, colon));
+    const unsigned long parsed = stoul(string(spec.substr(colon + 1)));
+    if (parsed > 65535UL) {
+        return false;
+    }
+    port = static_cast<uint16_t>(parsed);
+    return true;
+}
+
+int command_serve(const map<string, string>& options) {
+    auto key_it = options.find("key");
+    auto listen_it = options.find("listen");
+    if (key_it == options.end() || listen_it == options.end()) {
+        cerr << "error: serve requires --key and --listen <host:port>\n";
+        return 2;
+    }
+    string host;
+    uint16_t port = 0;
+    if (!split_host_port(listen_it->second, host, port)) {
+        cerr << "error: invalid --listen address\n";
+        return 2;
+    }
+    SecureVector secret_key;
+    if (!read_file(key_it->second, secret_key)) {
+        cerr << "error: failed to read secret key\n";
+        return 1;
+    }
+    auto listener = TcpListener::bind(host, port);
+    if (!listener) return report(listener.error());
+    cout << "listening on " << host << ":" << listener->local_port() << "\n" << flush;
+
+    auto channel = listener->accept_secure(secret_key.as_span());
+    if (!channel) return report(channel.error());
+
+    auto msg = channel->receive();
+    if (!msg) return report(msg.error());
+    cout << msg->to_string() << '\n' << flush;
+
+    auto ack = channel->send_text("ok:" + msg->to_string());
+    if (!ack) return report(ack.error());
+    return 0;
+}
+
+int command_connect(const map<string, string>& options) {
+    auto key_it = options.find("key");
+    auto host_it = options.find("host");
+    auto msg_it = options.find("message");
+    if (key_it == options.end() || host_it == options.end() || msg_it == options.end()) {
+        cerr << "error: connect requires --key, --host <host:port>, and --message <text>\n";
+        return 2;
+    }
+    string host;
+    uint16_t port = 0;
+    if (!split_host_port(host_it->second, host, port)) {
+        cerr << "error: invalid --host address\n";
+        return 2;
+    }
+    SecureVector public_key;
+    if (!read_file(key_it->second, public_key)) {
+        cerr << "error: failed to read public key\n";
+        return 1;
+    }
+    auto channel = connect_tcp_secure(host, port, public_key.as_span());
+    if (!channel) return report(channel.error());
+
+    auto sent = channel->send_text(msg_it->second);
+    if (!sent) return report(sent.error());
+
+    auto reply = channel->receive();
+    if (!reply) return report(reply.error());
+    cout << reply->to_string() << '\n';
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -600,6 +682,8 @@ int main(int argc, char** argv) {
     if (command == "vault-pack") return command_vault_pack(options);
     if (command == "vault-unpack") return command_vault_unpack(options);
     if (command == "vault-list") return command_vault_list(options);
+    if (command == "serve") return command_serve(options);
+    if (command == "connect") return command_connect(options);
     if (command == "session-demo") return command_session_demo(options);
 
     cerr << "error: unknown command: " << command << '\n';

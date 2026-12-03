@@ -55,6 +55,7 @@ set(LZRC_SOURCES
     src/payload.cpp
     src/session.cpp
     src/strings.cpp
+    src/transport.cpp
     src/vault.cpp)
 
 set(LZRC_PUBLIC_HEADERS
@@ -69,6 +70,7 @@ set(LZRC_PUBLIC_HEADERS
     include/lzrc/secure.hpp
     include/lzrc/session.hpp
     include/lzrc/strings.hpp
+    include/lzrc/transport.hpp
     include/lzrc/vault.hpp)
 
 set(LZRC_LIBRARY_TARGETS)
@@ -82,7 +84,7 @@ if(LZRC_BUILD_SHARED)
     target_compile_definitions(lzrc_mlkem PRIVATE KYBER_K=4)
     target_compile_features(lzrc_mlkem PUBLIC cxx_std_23)
     if(WIN32)
-        target_link_libraries(lzrc_mlkem PRIVATE bcrypt)
+        target_link_libraries(lzrc_mlkem PRIVATE bcrypt ws2_32)
     endif()
     set_target_properties(lzrc_mlkem PROPERTIES
         POSITION_INDEPENDENT_CODE ON
@@ -108,7 +110,7 @@ if(LZRC_BUILD_STATIC)
     target_compile_definitions(lzrc_mlkem_static PRIVATE KYBER_K=4)
     target_compile_features(lzrc_mlkem_static PUBLIC cxx_std_23)
     if(WIN32)
-        target_link_libraries(lzrc_mlkem_static PUBLIC bcrypt)
+        target_link_libraries(lzrc_mlkem_static PUBLIC bcrypt ws2_32)
     endif()
     set_target_properties(lzrc_mlkem_static PROPERTIES
         POSITION_INDEPENDENT_CODE ON
