@@ -1,3 +1,5 @@
+![lzrc](assets/banner.svg)
+
 # lzrc
 
 `lzrc` is a C++23 post-quantum software protection library built around FIPS 203 ML-KEM-1024. It provides authenticated envelope encryption, build-time string protection, chunked payload sealing, a mutually keyed session protocol, a command-line tool, and a stable C ABI with bindings for Rust, Go, C#, and Python.
