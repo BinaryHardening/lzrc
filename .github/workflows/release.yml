@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x86_64
+            archive: tar.gz
+          - os: macos-latest
+            target: macos-arm64
+            archive: tar.gz
+          - os: windows-latest
+            target: windows-x64
+            archive: zip
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release --parallel
+          ctest --test-dir build -C Release --output-on-failure
+
+      - name: Stage release package
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          PKG_NAME="lzrc-mlkem-${TAG}-${{ matrix.target }}"
+          STAGE="${RUNNER_TEMP}/${PKG_NAME}"
+          mkdir -p "${STAGE}"
+          cmake --install build --config Release --prefix "${STAGE}"
+          cp LICENSE README.md SECURITY.md "${STAGE}/"
+          mkdir -p "${STAGE}/bindings"
+          cp -R bindings/rust bindings/go bindings/csharp bindings/python "${STAGE}/bindings/"
+          mkdir -p dist
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            (cd "${RUNNER_TEMP}" && 7z a -tzip "${GITHUB_WORKSPACE}/dist/${PKG_NAME}.zip" "${PKG_NAME}")
+          else
+            tar -C "${RUNNER_TEMP}" -czf "dist/${PKG_NAME}.tar.gz" "${PKG_NAME}"
+          fi
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.target }}
+          path: dist/*
+
+  publish:
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all packages
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --title "LZRC-MLKEM ${GITHUB_REF_NAME}" \
+            --generate-notes
