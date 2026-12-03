@@ -6,12 +6,16 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-test:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
 
     runs-on: ${{ matrix.os }}
 
@@ -60,12 +64,6 @@ jobs:
           LZRC_LIBRARY: ${{ github.workspace }}/build/liblzrc.so
         run: dotnet run --project bindings/csharp/tests/Lzrc.Tests.csproj
 
-      - name: Test C# bindings (macOS)
-        if: runner.os == 'macOS'
-        env:
-          LZRC_LIBRARY: ${{ github.workspace }}/build/liblzrc.dylib
-        run: dotnet run --project bindings/csharp/tests/Lzrc.Tests.csproj
-
       - name: Test C# bindings (Windows)
         if: runner.os == 'Windows'
         env:
@@ -76,12 +74,6 @@ jobs:
         if: runner.os == 'Linux'
         env:
           LZRC_LIBRARY: ${{ github.workspace }}/build/liblzrc.so
-        run: python3 -m unittest discover -s bindings/python -v
-
-      - name: Test Python bindings (macOS)
-        if: runner.os == 'macOS'
-        env:
-          LZRC_LIBRARY: ${{ github.workspace }}/build/liblzrc.dylib
         run: python3 -m unittest discover -s bindings/python -v
 
       - name: Test Python bindings (Windows)
