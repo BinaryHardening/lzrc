@@ -28,22 +28,22 @@ func TestEnvelopeRoundTrip(t *testing.T) {
 	}
 }
 
-func TestPayloadRoundTrip(t *testing.T) {
+func TestBinaryEnvelopeRoundTrip(t *testing.T) {
 	publicKey, secretKey, err := GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	message := bytes.Repeat([]byte{0x5a}, 70000)
-	sealed, err := SealPayload(publicKey, message, []byte(".text"))
+	sealed, err := SealBinaryEnvelope(publicKey, message, []byte(".text"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	opened, err := OpenPayload(secretKey, sealed, []byte(".text"))
+	opened, err := OpenBinaryEnvelope(secretKey, sealed, []byte(".text"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(opened, message) {
-		t.Fatalf("opened payload differs")
+		t.Fatalf("opened binary envelope differs")
 	}
 	encoded, err := Base64Encode(sealed)
 	if err != nil {

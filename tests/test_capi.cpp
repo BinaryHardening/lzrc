@@ -131,21 +131,21 @@ void test_encoding() {
     lzrc_buffer_free(hex);
 }
 
-void test_shellcode_c_abi() {
+void test_protected_code_image_c_abi() {
     array<uint8_t, LZRC_PUBLIC_KEY_BYTES> public_key{};
     array<uint8_t, LZRC_SECRET_KEY_BYTES> secret_key{};
     lzrc_error error{};
     CHECK(lzrc_keypair_generate(public_key.data(), secret_key.data(), &error) == 0);
 
-    const string image = "\x90\x90\xC3-capi-shellcode";
+    const string image = "\x90\x90\xC3-capi-protected_code_image";
     const char* claim_keys[] = {"domain", "host"};
     const char* claim_values[] = {"lab.corp.internal", "app-01"};
 
     lzrc_buffer sealed{};
-    CHECK(lzrc_seal_shellcode(public_key.data(),
+    CHECK(lzrc_seal_protected_code_image(public_key.data(),
                               reinterpret_cast<const uint8_t*>(image.data()),
                               image.size(),
-                              LZRC_SHELLCODE_FLAG_ENV_BOUND,
+                              LZRC_PROTECTED_CODE_IMAGE_FLAG_ENV_BOUND,
                               1000,
                               2000,
                               "ENG-CAPI-01",
@@ -157,10 +157,10 @@ void test_shellcode_c_abi() {
     CHECK(sealed.len != 0);
 
     lzrc_buffer opened{};
-    CHECK(lzrc_open_shellcode(secret_key.data(),
+    CHECK(lzrc_open_protected_code_image(secret_key.data(),
                               sealed.data,
                               sealed.len,
-                              LZRC_SHELLCODE_FLAG_ENV_BOUND,
+                              LZRC_PROTECTED_CODE_IMAGE_FLAG_ENV_BOUND,
                               1500,
                               "ENG-CAPI-01",
                               claim_keys,
@@ -174,10 +174,10 @@ void test_shellcode_c_abi() {
     // Wrong environmental claim is rejected and leaves no output buffer.
     claim_values[1] = "app-02";
     lzrc_buffer denied{};
-    CHECK(lzrc_open_shellcode(secret_key.data(),
+    CHECK(lzrc_open_protected_code_image(secret_key.data(),
                               sealed.data,
                               sealed.len,
-                              LZRC_SHELLCODE_FLAG_ENV_BOUND,
+                              LZRC_PROTECTED_CODE_IMAGE_FLAG_ENV_BOUND,
                               1500,
                               "ENG-CAPI-01",
                               claim_keys,
@@ -191,7 +191,7 @@ void test_shellcode_c_abi() {
 
     // Invalid argument combinations are rejected.
     lzrc_buffer invalid{};
-    CHECK(lzrc_seal_shellcode(public_key.data(),
+    CHECK(lzrc_seal_protected_code_image(public_key.data(),
                               nullptr,
                               0,
                               0,
@@ -223,7 +223,7 @@ int main() {
     test_envelope_round_trip();
     test_session();
     test_encoding();
-    test_shellcode_c_abi();
+    test_protected_code_image_c_abi();
     test_invalid_arguments();
     return lzrc::test::summary("test_capi");
 }

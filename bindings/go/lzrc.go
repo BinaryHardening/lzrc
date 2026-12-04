@@ -134,11 +134,11 @@ func OpenEnvelope(secretKey, envelope, associatedData []byte) ([]byte, error) {
 	return copyBuffer(output), nil
 }
 
-// SealPayload encrypts a payload as chunked authenticated records.
-func SealPayload(publicKey, plaintext, associatedData []byte) ([]byte, error) {
+// SealBinaryEnvelope encrypts a binary envelope as chunked authenticated records.
+func SealBinaryEnvelope(publicKey, plaintext, associatedData []byte) ([]byte, error) {
 	var output C.lzrc_buffer
 	var errorValue C.lzrc_error
-	status := C.lzrc_seal_payload(
+	status := C.lzrc_seal_binary_envelope(
 		bytePointer(publicKey),
 		bytePointer(plaintext),
 		C.size_t(len(plaintext)),
@@ -153,14 +153,14 @@ func SealPayload(publicKey, plaintext, associatedData []byte) ([]byte, error) {
 	return copyBuffer(output), nil
 }
 
-// OpenPayload decrypts a chunked payload.
-func OpenPayload(secretKey, payload, associatedData []byte) ([]byte, error) {
+// OpenBinaryEnvelope decrypts a chunked binary envelope.
+func OpenBinaryEnvelope(secretKey, binaryEnvelope, associatedData []byte) ([]byte, error) {
 	var output C.lzrc_buffer
 	var errorValue C.lzrc_error
-	status := C.lzrc_open_payload(
+	status := C.lzrc_open_binary_envelope(
 		bytePointer(secretKey),
-		bytePointer(payload),
-		C.size_t(len(payload)),
+		bytePointer(binaryEnvelope),
+		C.size_t(len(binaryEnvelope)),
 		bytePointer(associatedData),
 		C.size_t(len(associatedData)),
 		&output,

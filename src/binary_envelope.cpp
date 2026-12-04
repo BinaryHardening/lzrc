@@ -1,4 +1,4 @@
-#include "lzrc/payload.hpp"
+#include "lzrc/binary_envelope.hpp"
 
 #include <algorithm>
 #include <array>
@@ -17,10 +17,10 @@ using namespace std;
 
 namespace {
 
-constexpr string_view payload_magic = "LZRCPAY1";
-constexpr string_view payload_kdf_info = "LZRC-MLKEM/v1/payload";
-constexpr uint8_t payload_version = 1;
-constexpr uint8_t payload_suite = 1;
+constexpr string_view binary_envelope_magic = "LZRCPBE1";
+constexpr string_view binary_envelope_kdf_info = "LZRC-MLKEM/v1/binary-envelope";
+constexpr uint8_t binary_envelope_version = 1;
+constexpr uint8_t binary_envelope_suite = 1;
 constexpr uint8_t chunk_flag_final = 1;
 
 constexpr size_t header_chunk_size_offset = 12;
@@ -37,7 +37,7 @@ struct ParsedHeader {
     uint64_t plaintext_length{0};
 };
 
-struct PayloadContext {
+struct BinaryEnvelopeContext {
     SecureArray<32> key{};
     SecureArray<8> nonce_prefix{};
     SecureVector header{};
@@ -49,10 +49,10 @@ struct PayloadContext {
 SecureVector make_header(uint32_t chunk_size,
                          span<const byte> nonce_prefix,
                          uint64_t plaintext_length) {
-    SecureVector header(payload_header_bytes);
-    detail::put_magic(header.data(), payload_magic);
-    header.data()[8] = byte{payload_version};
-    header.data()[9] = byte{payload_suite};
+    SecureVector header(binary_envelope_header_bytes);
+    detail::put_magic(header.data(), binary_envelope_magic);
+    header.data()[8] = byte{binary_envelope_version};
+    header.data()[9] = byte{binary_envelope_suite};
     header.data()[10] = byte{0};
     header.data()[11] = byte{0};
     detail::put_u32(header.data() + header_chunk_size_offset, chunk_size);
@@ -64,35 +64,35 @@ SecureVector make_header(uint32_t chunk_size,
 }
 
 Result<ParsedHeader> parse_header(span<const byte> header) {
-    if (header.size() != payload_header_bytes) {
-        return unexpected(Error(ErrorCode::malformed_envelope, "payload header has an unexpected length"));
+    if (header.size() != binary_envelope_header_bytes) {
+        return unexpected(Error(ErrorCode::malformed_envelope, "binary envelope header has an unexpected length"));
     }
-    if (!detail::has_magic(header, payload_magic)) {
-        return unexpected(Error(ErrorCode::malformed_envelope, "payload magic does not match"));
+    if (!detail::has_magic(header, binary_envelope_magic)) {
+        return unexpected(Error(ErrorCode::malformed_envelope, "binary envelope magic does not match"));
     }
-    if (header[8] != byte{payload_version}) {
-        return unexpected(Error(ErrorCode::unsupported_version, "unsupported payload version"));
+    if (header[8] != byte{binary_envelope_version}) {
+        return unexpected(Error(ErrorCode::unsupported_version, "unsupported binary envelope version"));
     }
-    if (header[9] != byte{payload_suite}) {
-        return unexpected(Error(ErrorCode::unsupported_version, "unsupported payload suite"));
+    if (header[9] != byte{binary_envelope_suite}) {
+        return unexpected(Error(ErrorCode::unsupported_version, "unsupported binary envelope suite"));
     }
     if (header[10] != byte{0} || header[11] != byte{0}) {
-        return unexpected(Error(ErrorCode::malformed_envelope, "payload header has unsupported flags"));
+        return unexpected(Error(ErrorCode::malformed_envelope, "binary envelope header has unsupported flags"));
     }
 
     ParsedHeader parsed;
     parsed.chunk_size = detail::get_u32(header.data() + header_chunk_size_offset);
-    if (parsed.chunk_size == 0 || parsed.chunk_size > payload_max_chunk_bytes) {
-        return unexpected(Error(ErrorCode::malformed_envelope, "payload chunk size is outside the allowed range"));
+    if (parsed.chunk_size == 0 || parsed.chunk_size > binary_envelope_max_chunk_bytes) {
+        return unexpected(Error(ErrorCode::malformed_envelope, "binary envelope chunk size is outside the allowed range"));
     }
     memcpy(parsed.nonce_prefix.data(), header.data() + header_nonce_offset, parsed.nonce_prefix.size());
     parsed.plaintext_length = detail::get_u64(header.data() + header_length_offset);
     const uint32_t kem_length = detail::get_u32(header.data() + header_kem_length_offset);
     if (kem_length != mlkem1024_ciphertext_bytes) {
-        return unexpected(Error(ErrorCode::malformed_envelope, "unexpected ML-KEM ciphertext length in payload"));
+        return unexpected(Error(ErrorCode::malformed_envelope, "unexpected ML-KEM ciphertext length in binary envelope"));
     }
     if (detail::get_u32(header.data() + 36) != 0) {
-        return unexpected(Error(ErrorCode::malformed_envelope, "payload header reserved field is not zero"));
+        return unexpected(Error(ErrorCode::malformed_envelope, "binary envelope header reserved field is not zero"));
     }
     return parsed;
 }
@@ -101,19 +101,19 @@ SecureVector derive_key(span<const byte> shared_secret, span<const byte> kem_cip
     const Digest256 salt = sha256(kem_ciphertext);
     return hkdf_sha256(shared_secret,
                        span<const byte>(salt.data(), salt.size()),
-                       span<const byte>(reinterpret_cast<const byte*>(payload_kdf_info.data()),
-                                        payload_kdf_info.size()),
+                       span<const byte>(reinterpret_cast<const byte*>(binary_envelope_kdf_info.data()),
+                                        binary_envelope_kdf_info.size()),
                        32);
 }
 
-Result<PayloadContext> build_sealer(span<const byte> recipient_public_key,
+Result<BinaryEnvelopeContext> build_sealer(span<const byte> recipient_public_key,
                                     size_t chunk_size,
                                     uint64_t plaintext_length) {
     if (recipient_public_key.size() != mlkem1024_public_key_bytes) {
         return unexpected(Error(ErrorCode::invalid_key, "recipient public key must be an ML-KEM-1024 key"));
     }
-    if (chunk_size == 0 || chunk_size > payload_max_chunk_bytes) {
-        return unexpected(Error(ErrorCode::invalid_argument, "payload chunk size is outside the allowed range"));
+    if (chunk_size == 0 || chunk_size > binary_envelope_max_chunk_bytes) {
+        return unexpected(Error(ErrorCode::invalid_argument, "binary envelope chunk size is outside the allowed range"));
     }
     auto encapsulation = mlkem1024_encapsulate(recipient_public_key);
     if (!encapsulation) {
@@ -124,7 +124,7 @@ Result<PayloadContext> build_sealer(span<const byte> recipient_public_key,
         return unexpected(nonce_prefix.error());
     }
 
-    PayloadContext context;
+    BinaryEnvelopeContext context;
     context.chunk_size = static_cast<uint32_t>(chunk_size);
     context.plaintext_length = plaintext_length;
     memcpy(context.nonce_prefix.data(), nonce_prefix->data(), context.nonce_prefix.size());
@@ -138,7 +138,7 @@ Result<PayloadContext> build_sealer(span<const byte> recipient_public_key,
     return context;
 }
 
-Result<PayloadContext> build_opener(span<const byte> recipient_secret_key,
+Result<BinaryEnvelopeContext> build_opener(span<const byte> recipient_secret_key,
                                     span<const byte> header,
                                     span<const byte> kem_ciphertext) {
     if (recipient_secret_key.size() != mlkem1024_secret_key_bytes) {
@@ -149,14 +149,14 @@ Result<PayloadContext> build_opener(span<const byte> recipient_secret_key,
         return unexpected(parsed.error());
     }
     if (kem_ciphertext.size() != mlkem1024_ciphertext_bytes) {
-        return unexpected(Error(ErrorCode::malformed_envelope, "unexpected ML-KEM ciphertext length in payload"));
+        return unexpected(Error(ErrorCode::malformed_envelope, "unexpected ML-KEM ciphertext length in binary envelope"));
     }
     auto shared_secret = mlkem1024_decapsulate(kem_ciphertext, recipient_secret_key);
     if (!shared_secret) {
         return unexpected(shared_secret.error());
     }
 
-    PayloadContext context;
+    BinaryEnvelopeContext context;
     context.chunk_size = parsed->chunk_size;
     context.plaintext_length = parsed->plaintext_length;
     context.nonce_prefix = parsed->nonce_prefix;
@@ -177,15 +177,15 @@ array<byte, 12> make_chunk_nonce(span<const byte> prefix, uint32_t index) {
     return nonce;
 }
 
-Result<SecureVector> seal_chunk(const PayloadContext& context,
+Result<SecureVector> seal_chunk(const BinaryEnvelopeContext& context,
                                 uint32_t index,
                                 bool final,
                                 span<const byte> plaintext,
                                 span<const byte> associated_data) {
     if (plaintext.size() > context.chunk_size) {
-        return unexpected(Error(ErrorCode::invalid_argument, "payload chunk exceeds the declared chunk size"));
+        return unexpected(Error(ErrorCode::invalid_argument, "binary envelope chunk exceeds the declared chunk size"));
     }
-    SecureVector chunk_header(payload_chunk_header_bytes);
+    SecureVector chunk_header(binary_envelope_chunk_header_bytes);
     detail::put_u32(chunk_header.data() + chunk_index_offset, index);
     chunk_header.data()[chunk_flags_offset] = static_cast<byte>(final ? chunk_flag_final : 0);
     chunk_header.data()[5] = byte{0};
@@ -217,31 +217,31 @@ Result<SecureVector> seal_chunk(const PayloadContext& context,
     return output;
 }
 
-Result<SecureVector> open_chunk(const PayloadContext& context,
+Result<SecureVector> open_chunk(const BinaryEnvelopeContext& context,
                                 uint32_t expected_index,
                                 span<const byte> chunk_header,
                                 span<const byte> sealed_data,
                                 span<const byte> associated_data,
                                 bool& final) {
-    if (chunk_header.size() != payload_chunk_header_bytes) {
-        return unexpected(Error(ErrorCode::malformed_envelope, "payload chunk header is truncated"));
+    if (chunk_header.size() != binary_envelope_chunk_header_bytes) {
+        return unexpected(Error(ErrorCode::malformed_envelope, "binary envelope chunk header is truncated"));
     }
     const uint32_t index = detail::get_u32(chunk_header.data() + chunk_index_offset);
     if (index != expected_index) {
-        return unexpected(Error(ErrorCode::authentication_failed, "payload chunk is out of order or replayed"));
+        return unexpected(Error(ErrorCode::authentication_failed, "binary envelope chunk is out of order or replayed"));
     }
     const uint8_t flags = static_cast<uint8_t>(chunk_header[chunk_flags_offset]);
     if ((flags & ~chunk_flag_final) != 0 || chunk_header[5] != byte{0} ||
         chunk_header[6] != byte{0} || chunk_header[7] != byte{0}) {
-        return unexpected(Error(ErrorCode::malformed_envelope, "payload chunk has unsupported flags"));
+        return unexpected(Error(ErrorCode::malformed_envelope, "binary envelope chunk has unsupported flags"));
     }
     final = (flags & chunk_flag_final) != 0;
     const uint32_t sealed_length = detail::get_u32(chunk_header.data() + chunk_length_offset);
     if (sealed_length < 16 || sealed_length != sealed_data.size()) {
-        return unexpected(Error(ErrorCode::malformed_envelope, "payload chunk length does not match its header"));
+        return unexpected(Error(ErrorCode::malformed_envelope, "binary envelope chunk length does not match its header"));
     }
     if (sealed_length > context.chunk_size + 16) {
-        return unexpected(Error(ErrorCode::malformed_envelope, "payload chunk exceeds the declared chunk size"));
+        return unexpected(Error(ErrorCode::malformed_envelope, "binary envelope chunk exceeds the declared chunk size"));
     }
 
     const array<byte, 12> nonce = make_chunk_nonce(context.nonce_prefix.as_span(), index);
@@ -277,7 +277,7 @@ bool write_all(ostream& output, span<const byte> input) {
 
 } // namespace
 
-Result<SecureVector> seal_payload(span<const byte> recipient_public_key,
+Result<SecureVector> seal_binary_envelope(span<const byte> recipient_public_key,
                                   span<const byte> plaintext,
                                   span<const byte> associated_data,
                                   size_t chunk_size) {
@@ -306,39 +306,39 @@ Result<SecureVector> seal_payload(span<const byte> recipient_public_key,
         output.append(chunk->as_span());
         offset += take;
         if (!is_final && index == numeric_limits<uint32_t>::max()) {
-            return unexpected(Error(ErrorCode::invalid_argument, "payload chunk index exhausted"));
+            return unexpected(Error(ErrorCode::invalid_argument, "binary envelope chunk index exhausted"));
         }
         ++index;
     }
     return output;
 }
 
-Result<SecureVector> open_payload(span<const byte> recipient_secret_key,
-                                  span<const byte> sealed_payload,
+Result<SecureVector> open_binary_envelope(span<const byte> recipient_secret_key,
+                                  span<const byte> sealed_binary_envelope,
                                   span<const byte> associated_data) {
-    if (sealed_payload.size() < payload_header_bytes + mlkem1024_ciphertext_bytes + payload_chunk_header_bytes + 16) {
-        return unexpected(Error(ErrorCode::malformed_envelope, "payload is too short"));
+    if (sealed_binary_envelope.size() < binary_envelope_header_bytes + mlkem1024_ciphertext_bytes + binary_envelope_chunk_header_bytes + 16) {
+        return unexpected(Error(ErrorCode::malformed_envelope, "binary envelope is too short"));
     }
-    const span<const byte> header = sealed_payload.first(payload_header_bytes);
-    const span<const byte> kem_ciphertext = sealed_payload.subspan(payload_header_bytes,
+    const span<const byte> header = sealed_binary_envelope.first(binary_envelope_header_bytes);
+    const span<const byte> kem_ciphertext = sealed_binary_envelope.subspan(binary_envelope_header_bytes,
                                                                     mlkem1024_ciphertext_bytes);
     auto context = build_opener(recipient_secret_key, header, kem_ciphertext);
     if (!context) {
         return unexpected(context.error());
     }
 
-    size_t offset = payload_header_bytes + mlkem1024_ciphertext_bytes;
+    size_t offset = binary_envelope_header_bytes + mlkem1024_ciphertext_bytes;
     uint32_t index = 0;
     SecureVector plaintext;
     bool saw_final = false;
-    while (offset + payload_chunk_header_bytes <= sealed_payload.size()) {
-        const span<const byte> chunk_header = sealed_payload.subspan(offset, payload_chunk_header_bytes);
-        offset += payload_chunk_header_bytes;
+    while (offset + binary_envelope_chunk_header_bytes <= sealed_binary_envelope.size()) {
+        const span<const byte> chunk_header = sealed_binary_envelope.subspan(offset, binary_envelope_chunk_header_bytes);
+        offset += binary_envelope_chunk_header_bytes;
         const uint32_t sealed_length = detail::get_u32(chunk_header.data() + chunk_length_offset);
-        if (sealed_length < 16 || sealed_length > sealed_payload.size() - offset) {
-            return unexpected(Error(ErrorCode::malformed_envelope, "payload chunk length is out of bounds"));
+        if (sealed_length < 16 || sealed_length > sealed_binary_envelope.size() - offset) {
+            return unexpected(Error(ErrorCode::malformed_envelope, "binary envelope chunk length is out of bounds"));
         }
-        const span<const byte> sealed_data = sealed_payload.subspan(offset, sealed_length);
+        const span<const byte> sealed_data = sealed_binary_envelope.subspan(offset, sealed_length);
         offset += sealed_length;
 
         bool final = false;
@@ -353,11 +353,11 @@ Result<SecureVector> open_payload(span<const byte> recipient_secret_key,
             break;
         }
     }
-    if (!saw_final || offset != sealed_payload.size()) {
-        return unexpected(Error(ErrorCode::malformed_envelope, "payload is missing its final chunk or has trailing data"));
+    if (!saw_final || offset != sealed_binary_envelope.size()) {
+        return unexpected(Error(ErrorCode::malformed_envelope, "binary envelope is missing its final chunk or has trailing data"));
     }
     if (context->plaintext_length != UINT64_MAX && context->plaintext_length != plaintext.size()) {
-        return unexpected(Error(ErrorCode::malformed_envelope, "payload length does not match its header"));
+        return unexpected(Error(ErrorCode::malformed_envelope, "binary envelope length does not match its header"));
     }
     return plaintext;
 }
@@ -373,10 +373,10 @@ Result<void> seal_stream(span<const byte> recipient_public_key,
         return unexpected(context.error());
     }
     if (!write_all(output, context->header.as_span())) {
-        return unexpected(Error(ErrorCode::io_error, "failed to write payload header"));
+        return unexpected(Error(ErrorCode::io_error, "failed to write binary envelope header"));
     }
     if (!write_all(output, context->kem_ciphertext.as_span())) {
-        return unexpected(Error(ErrorCode::io_error, "failed to write payload KEM ciphertext"));
+        return unexpected(Error(ErrorCode::io_error, "failed to write binary envelope KEM ciphertext"));
     }
 
     SecureVector buffer(chunk_size);
@@ -386,11 +386,11 @@ Result<void> seal_stream(span<const byte> recipient_public_key,
         input.read(reinterpret_cast<char*>(buffer.data()), static_cast<streamsize>(buffer.size()));
         const streamsize got = input.gcount();
         if (got < 0) {
-            return unexpected(Error(ErrorCode::io_error, "failed to read payload plaintext"));
+            return unexpected(Error(ErrorCode::io_error, "failed to read binary envelope plaintext"));
         }
         const bool final = input.eof() || static_cast<size_t>(got) < buffer.size();
         if (!final && got == 0) {
-            return unexpected(Error(ErrorCode::io_error, "failed to read payload plaintext"));
+            return unexpected(Error(ErrorCode::io_error, "failed to read binary envelope plaintext"));
         }
         if (got > 0 || final) {
             auto chunk = seal_chunk(*context,
@@ -402,11 +402,11 @@ Result<void> seal_stream(span<const byte> recipient_public_key,
                 return unexpected(chunk.error());
             }
             if (!write_all(output, chunk->as_span())) {
-                return unexpected(Error(ErrorCode::io_error, "failed to write payload chunk"));
+                return unexpected(Error(ErrorCode::io_error, "failed to write binary envelope chunk"));
             }
             written += static_cast<uint64_t>(got);
             if (!final && index == numeric_limits<uint32_t>::max()) {
-                return unexpected(Error(ErrorCode::invalid_argument, "payload chunk index exhausted"));
+                return unexpected(Error(ErrorCode::invalid_argument, "binary envelope chunk index exhausted"));
             }
             ++index;
         }
@@ -415,7 +415,7 @@ Result<void> seal_stream(span<const byte> recipient_public_key,
         }
     }
     if (plaintext_length != UINT64_MAX && plaintext_length != written) {
-        return unexpected(Error(ErrorCode::invalid_argument, "payload plaintext length did not match the declared length"));
+        return unexpected(Error(ErrorCode::invalid_argument, "binary envelope plaintext length did not match the declared length"));
     }
     return {};
 }
@@ -424,9 +424,9 @@ Result<void> open_stream(span<const byte> recipient_secret_key,
                          istream& input,
                          ostream& output,
                          span<const byte> associated_data) {
-    SecureVector header(payload_header_bytes);
+    SecureVector header(binary_envelope_header_bytes);
     if (!read_exact(input, header.as_span())) {
-        return unexpected(Error(ErrorCode::io_error, "failed to read payload header"));
+        return unexpected(Error(ErrorCode::io_error, "failed to read binary envelope header"));
     }
     auto parsed = parse_header(header.as_span());
     if (!parsed) {
@@ -434,7 +434,7 @@ Result<void> open_stream(span<const byte> recipient_secret_key,
     }
     SecureVector kem_ciphertext(mlkem1024_ciphertext_bytes);
     if (!read_exact(input, kem_ciphertext.as_span())) {
-        return unexpected(Error(ErrorCode::io_error, "failed to read payload KEM ciphertext"));
+        return unexpected(Error(ErrorCode::io_error, "failed to read binary envelope KEM ciphertext"));
     }
     auto context = build_opener(recipient_secret_key, header.as_span(), kem_ciphertext.as_span());
     if (!context) {
@@ -444,17 +444,17 @@ Result<void> open_stream(span<const byte> recipient_secret_key,
     uint32_t index = 0;
     uint64_t written = 0;
     while (true) {
-        SecureVector chunk_header(payload_chunk_header_bytes);
+        SecureVector chunk_header(binary_envelope_chunk_header_bytes);
         if (!read_exact(input, chunk_header.as_span())) {
-            return unexpected(Error(ErrorCode::io_error, "failed to read payload chunk header"));
+            return unexpected(Error(ErrorCode::io_error, "failed to read binary envelope chunk header"));
         }
         const uint32_t sealed_length = detail::get_u32(chunk_header.data() + chunk_length_offset);
         if (sealed_length < 16 || sealed_length > context->chunk_size + 16) {
-            return unexpected(Error(ErrorCode::malformed_envelope, "payload chunk length is out of range"));
+            return unexpected(Error(ErrorCode::malformed_envelope, "binary envelope chunk length is out of range"));
         }
         SecureVector sealed_data(sealed_length);
         if (!read_exact(input, sealed_data.as_span())) {
-            return unexpected(Error(ErrorCode::io_error, "failed to read payload chunk"));
+            return unexpected(Error(ErrorCode::io_error, "failed to read binary envelope chunk"));
         }
         bool final = false;
         auto chunk = open_chunk(*context, index, chunk_header.as_span(), sealed_data.as_span(), associated_data, final);
@@ -462,7 +462,7 @@ Result<void> open_stream(span<const byte> recipient_secret_key,
             return unexpected(chunk.error());
         }
         if (!write_all(output, chunk->as_span())) {
-            return unexpected(Error(ErrorCode::io_error, "failed to write payload plaintext"));
+            return unexpected(Error(ErrorCode::io_error, "failed to write binary envelope plaintext"));
         }
         written += chunk->size();
         ++index;
@@ -471,7 +471,7 @@ Result<void> open_stream(span<const byte> recipient_secret_key,
         }
     }
     if (context->plaintext_length != UINT64_MAX && context->plaintext_length != written) {
-        return unexpected(Error(ErrorCode::malformed_envelope, "payload length does not match its header"));
+        return unexpected(Error(ErrorCode::malformed_envelope, "binary envelope length does not match its header"));
     }
     return {};
 }
@@ -487,11 +487,11 @@ Result<void> seal_file(span<const byte> recipient_public_key,
 
     ifstream input(input_path, ios::binary);
     if (!input) {
-        return unexpected(Error(ErrorCode::io_error, "failed to open payload input file"));
+        return unexpected(Error(ErrorCode::io_error, "failed to open binary envelope input file"));
     }
     ofstream output(output_path, ios::binary | ios::trunc);
     if (!output) {
-        return unexpected(Error(ErrorCode::io_error, "failed to open payload output file"));
+        return unexpected(Error(ErrorCode::io_error, "failed to open binary envelope output file"));
     }
     auto status = seal_stream(recipient_public_key, input, output, associated_data, chunk_size, declared_size);
     if (!status) {
@@ -503,7 +503,7 @@ Result<void> seal_file(span<const byte> recipient_public_key,
     if (!output) {
         output.close();
         filesystem::remove(output_path);
-        return unexpected(Error(ErrorCode::io_error, "failed to flush payload output file"));
+        return unexpected(Error(ErrorCode::io_error, "failed to flush binary envelope output file"));
     }
     return {};
 }
@@ -514,11 +514,11 @@ Result<void> open_file(span<const byte> recipient_secret_key,
                        span<const byte> associated_data) {
     ifstream input(input_path, ios::binary);
     if (!input) {
-        return unexpected(Error(ErrorCode::io_error, "failed to open sealed payload file"));
+        return unexpected(Error(ErrorCode::io_error, "failed to open sealed binary envelope file"));
     }
     ofstream output(output_path, ios::binary | ios::trunc);
     if (!output) {
-        return unexpected(Error(ErrorCode::io_error, "failed to open payload output file"));
+        return unexpected(Error(ErrorCode::io_error, "failed to open binary envelope output file"));
     }
     auto status = open_stream(recipient_secret_key, input, output, associated_data);
     if (!status) {
@@ -530,7 +530,7 @@ Result<void> open_file(span<const byte> recipient_secret_key,
     if (!output) {
         output.close();
         filesystem::remove(output_path);
-        return unexpected(Error(ErrorCode::io_error, "failed to flush payload output file"));
+        return unexpected(Error(ErrorCode::io_error, "failed to flush binary envelope output file"));
     }
     return {};
 }

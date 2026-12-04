@@ -19,11 +19,11 @@ class BindingTests(unittest.TestCase):
         with self.assertRaises(LzrcException):
             self.library.open_envelope(secret_key, envelope, b"other")
 
-    def test_payload_round_trip(self):
+    def test_binary_envelope_round_trip(self):
         public_key, secret_key = self.library.keypair_generate()
         message = bytes([0x5a]) * 70000
-        sealed = self.library.seal_payload(public_key, message, b".text")
-        self.assertEqual(self.library.open_payload(secret_key, sealed, b".text"), message)
+        sealed = self.library.seal_binary_envelope(public_key, message, b".text")
+        self.assertEqual(self.library.open_binary_envelope(secret_key, sealed, b".text"), message)
         encoded = self.library.base64_encode(sealed)
         self.assertEqual(self.library.base64_decode(encoded), sealed)
 

@@ -148,14 +148,14 @@ Result<SecureVector> seal_vault(span<const byte> recipient_public_key,
     }
 
     const string aad = build_vault_aad(label);
-    return seal_payload(recipient_public_key, container.as_span(), as_bytes(aad), chunk_size);
+    return seal_binary_envelope(recipient_public_key, container.as_span(), as_bytes(aad), chunk_size);
 }
 
 Result<vector<VaultEntryInfo>> list_vault(span<const byte> recipient_secret_key,
                                           span<const byte> sealed_vault,
                                           string_view label) {
     const string aad = build_vault_aad(label);
-    auto opened = open_payload(recipient_secret_key, sealed_vault, as_bytes(aad));
+    auto opened = open_binary_envelope(recipient_secret_key, sealed_vault, as_bytes(aad));
     if (!opened) {
         return unexpected(opened.error());
     }
@@ -182,7 +182,7 @@ Result<SecureVector> open_vault_entry(span<const byte> recipient_secret_key,
     }
 
     const string aad = build_vault_aad(label);
-    auto opened = open_payload(recipient_secret_key, sealed_vault, as_bytes(aad));
+    auto opened = open_binary_envelope(recipient_secret_key, sealed_vault, as_bytes(aad));
     if (!opened) {
         return unexpected(opened.error());
     }

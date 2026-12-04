@@ -52,7 +52,7 @@ extern "C" {
         output: *mut LzrcBuffer,
         error: *mut LzrcError,
     ) -> i32;
-    fn lzrc_seal_payload(
+    fn lzrc_seal_binary_envelope(
         public_key: *const u8,
         plaintext: *const u8,
         plaintext_len: usize,
@@ -61,9 +61,9 @@ extern "C" {
         output: *mut LzrcBuffer,
         error: *mut LzrcError,
     ) -> i32;
-    fn lzrc_open_payload(
+    fn lzrc_open_binary_envelope(
         secret_key: *const u8,
-        sealed_payload: *const u8,
+        sealed_binary_envelope: *const u8,
         sealed_len: usize,
         associated_data: *const u8,
         associated_data_len: usize,
@@ -304,23 +304,23 @@ pub fn open_envelope(
     )
 }
 
-pub fn seal_payload(
+pub fn seal_binary_envelope(
     public_key: &[u8],
     plaintext: &[u8],
     associated_data: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    seal(lzrc_seal_payload, public_key, plaintext, associated_data)
+    seal(lzrc_seal_binary_envelope, public_key, plaintext, associated_data)
 }
 
-pub fn open_payload(
+pub fn open_binary_envelope(
     secret_key: &[u8],
-    sealed_payload: &[u8],
+    sealed_binary_envelope: &[u8],
     associated_data: &[u8],
 ) -> Result<Vec<u8>, Error> {
     open(
-        lzrc_open_payload,
+        lzrc_open_binary_envelope,
         secret_key,
-        sealed_payload,
+        sealed_binary_envelope,
         associated_data,
     )
 }

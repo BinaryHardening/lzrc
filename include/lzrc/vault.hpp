@@ -9,7 +9,7 @@
 
 #include "lzrc/error.hpp"
 #include "lzrc/license.hpp"
-#include "lzrc/payload.hpp"
+#include "lzrc/binary_envelope.hpp"
 #include "lzrc/secure.hpp"
 
 namespace lzrc {
@@ -35,7 +35,7 @@ struct VaultEntryInfo {
 [[nodiscard]] Result<SecureVector> seal_vault(span<const byte> recipient_public_key,
                                               span<const VaultEntry> entries,
                                               string_view label = {},
-                                              size_t chunk_size = payload_default_chunk_bytes);
+                                              size_t chunk_size = binary_envelope_default_chunk_bytes);
 
 // Lists the names and plaintext sizes of all assets in a sealed vault.
 [[nodiscard]] Result<vector<VaultEntryInfo>> list_vault(span<const byte> recipient_secret_key,
