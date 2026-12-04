@@ -14,6 +14,7 @@ set(LZRC_TEST_SOURCES
     test_group_ledger.cpp
     test_hardening.cpp
     test_envkey_onion.cpp
+    test_engagement.cpp
     test_capi.cpp)
 
 foreach(source IN LISTS LZRC_TEST_SOURCES)
