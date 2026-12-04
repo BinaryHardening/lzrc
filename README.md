@@ -38,8 +38,8 @@
 | `include/lzrc/envelope.hpp` | One-shot authenticated ML-KEM-1024 envelopes with optional associated data. |
 | `include/lzrc/envkey.hpp` | Environmental keying (`env_seal` / `env_open`): binds ML-KEM-1024 decryption to secret target claims (domain, host, OS) and an authenticated time window for cryptographic scope enforcement. |
 | `include/lzrc/engagement.hpp` | Authorized operations safety guard (`EngagementGuard`): enforces Rules-of-Engagement target allowlists/exclusions, time windows, and an authenticated PQ emergency kill-switch while logging every decision into an encrypted `AuditLedger`. |
-| `include/lzrc/payload.hpp` | Multi-chunk authenticated sealing for large binaries and resources with per-chunk nonces and final-chunk binding. |
-| `include/lzrc/shellcode.hpp` | Executable payload protection (`seal_shellcode` / `open_shellcode`): ML-KEM-1024 key encapsulation, engagement and environmental claim binding, authenticated time windows, optional single-use replay protection, and guarded read/execute image opening (`open_shellcode_image`). |
+| `include/lzrc/binary_envelope.hpp` | Multi-chunk authenticated sealing for large binaries and resources with per-chunk nonces and final-chunk binding. |
+| `include/lzrc/protected_code_image.hpp` | Protected code image sealing (`seal_protected_code_image` / `open_protected_code_image`): ML-KEM-1024 key encapsulation, engagement and environmental claim binding, authenticated time windows, optional single-use replay protection, and guarded read/execute image opening (`open_protected_code_image_executable`). |
 | `include/lzrc/strings.hpp` | Build-time string literal sealing and C++ source generation (`protect_string_as_cpp_source`). |
 | `include/lzrc/license.hpp` | Encrypted, device-bound, expiring software license tokens with 64-bit feature bitmasks. |
 | `include/lzrc/vault.hpp` | Multi-asset `.lzvault` container unsealing named assets directly into zeroizing RAM, with optional license gating. |
@@ -59,11 +59,11 @@
 
 - **C ABI** (`include/lzrc/lzrc.h`): flat `extern "C"` interface for FFI consumers.
 - **CLI** (`tools/main.cpp`): key generation, sealing/opening, C++ string protection, license issuance/verification, `.lzvault` packing, and encrypted TCP `serve`/`connect`.
-- **Verification suite** (`tests/`): NIST ACVP ML-KEM vectors, Welch's t-test constant-time checks (`test_timing.cpp`), and adversarial protocol/memory/ledger/shellcode tests (`test_attacks.cpp`, `test_hardening.cpp`, `test_shellcode.cpp`).
+- **Verification suite** (`tests/`): NIST ACVP ML-KEM vectors, Welch's t-test constant-time checks (`test_timing.cpp`), and adversarial protocol/memory/ledger/protected-code-image tests (`test_attacks.cpp`, `test_hardening.cpp`, `test_protected_code_image.cpp`).
 
 ## Background
 
-The project name comes from a technical analysis of how the Lazarus Group used ML-KEM-1024 in Operation FlashHole to protect payload delivery against harvest-now-decrypt-later collection, published at [x86byte/LZRC-MLKEM](https://github.com/x86byte/LZRC-MLKEM). `lzrc` is a defensive engineering library built on proper key separation, AEAD authentication, and memory hygiene.
+The project name comes from a technical analysis of how the Lazarus Group used ML-KEM-1024 in Operation FlashHole to protect binary delivery against harvest-now-decrypt-later collection, published at [x86byte/LZRC-MLKEM](https://github.com/x86byte/LZRC-MLKEM). `lzrc` is a defensive engineering library built on proper key separation, AEAD authentication, and memory hygiene.
 
 ## Building and installing
 
@@ -96,10 +96,10 @@ ctest --test-dir build-san --output-on-failure
 ## CLI quick reference
 
 ```sh
-# Key generation and payload sealing
+# Key generation and chunked binary sealing
 lzrc keygen --public recipient.pk --secret recipient.sk
-lzrc seal --key recipient.pk --in payload.bin --out payload.lzrc --label "release-1.0" --payload
-lzrc open --key recipient.sk --in payload.lzrc --out payload.out --label "release-1.0" --payload
+lzrc seal --key recipient.pk --in artifact.bin --out artifact.lzrc --label "release-1.0" --binary-envelope
+lzrc open --key recipient.sk --in artifact.lzrc --out artifact.out --label "release-1.0" --binary-envelope
 
 # Build-time protected string C++ array
 lzrc protect --key recipient.pk --text "https://license.example.internal" --label "endpoint" --cpp kEndpointBlob

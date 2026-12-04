@@ -86,51 +86,51 @@ LZRC_API int32_t lzrc_open_envelope(const uint8_t* secret_key,
                                     lzrc_buffer* output,
                                     lzrc_error* error);
 
-LZRC_API int32_t lzrc_seal_payload(const uint8_t* public_key,
-                                   const uint8_t* plaintext,
-                                   size_t plaintext_len,
-                                   const uint8_t* associated_data,
-                                   size_t associated_data_len,
-                                   lzrc_buffer* output,
-                                   lzrc_error* error);
+LZRC_API int32_t lzrc_seal_binary_envelope(const uint8_t* public_key,
+                                           const uint8_t* plaintext,
+                                           size_t plaintext_len,
+                                           const uint8_t* associated_data,
+                                           size_t associated_data_len,
+                                           lzrc_buffer* output,
+                                           lzrc_error* error);
 
-LZRC_API int32_t lzrc_open_payload(const uint8_t* secret_key,
-                                   const uint8_t* sealed_payload,
-                                   size_t sealed_len,
-                                   const uint8_t* associated_data,
-                                   size_t associated_data_len,
-                                   lzrc_buffer* output,
-                                   lzrc_error* error);
+LZRC_API int32_t lzrc_open_binary_envelope(const uint8_t* secret_key,
+                                           const uint8_t* sealed_binary_envelope,
+                                           size_t sealed_len,
+                                           const uint8_t* associated_data,
+                                           size_t associated_data_len,
+                                           lzrc_buffer* output,
+                                           lzrc_error* error);
 
-#define LZRC_SHELLCODE_FLAG_SINGLE_USE 0x01
-#define LZRC_SHELLCODE_FLAG_ENV_BOUND 0x02
-#define LZRC_SHELLCODE_MAX_BYTES ((size_t)64 * 1024 * 1024)
+#define LZRC_PROTECTED_CODE_IMAGE_FLAG_SINGLE_USE 0x01
+#define LZRC_PROTECTED_CODE_IMAGE_FLAG_ENV_BOUND 0x02
+#define LZRC_PROTECTED_CODE_IMAGE_MAX_BYTES ((size_t)64 * 1024 * 1024)
 
-/* Hardened, environment-bound executable payload (shellcode) protection. */
-LZRC_API int32_t lzrc_seal_shellcode(const uint8_t* public_key,
-                                     const uint8_t* shellcode,
-                                     size_t shellcode_len,
-                                     uint32_t flags,
-                                     uint64_t not_before,
-                                     uint64_t expires_at,
-                                     const char* engagement_id,
-                                     const char* const* claim_keys,
-                                     const char* const* claim_values,
-                                     size_t claim_count,
-                                     lzrc_buffer* output,
-                                     lzrc_error* error);
+/* Hardened, environment-bound protected code image sealing. */
+LZRC_API int32_t lzrc_seal_protected_code_image(const uint8_t* public_key,
+                                                const uint8_t* protected_code_image,
+                                                size_t protected_code_image_len,
+                                                uint32_t flags,
+                                                uint64_t not_before,
+                                                uint64_t expires_at,
+                                                const char* engagement_id,
+                                                const char* const* claim_keys,
+                                                const char* const* claim_values,
+                                                size_t claim_count,
+                                                lzrc_buffer* output,
+                                                lzrc_error* error);
 
-LZRC_API int32_t lzrc_open_shellcode(const uint8_t* secret_key,
-                                     const uint8_t* sealed,
-                                     size_t sealed_len,
-                                     uint32_t flags,
-                                     uint64_t current_time,
-                                     const char* engagement_id,
-                                     const char* const* claim_keys,
-                                     const char* const* claim_values,
-                                     size_t claim_count,
-                                     lzrc_buffer* output,
-                                     lzrc_error* error);
+LZRC_API int32_t lzrc_open_protected_code_image(const uint8_t* secret_key,
+                                                const uint8_t* sealed,
+                                                size_t sealed_len,
+                                                uint32_t flags,
+                                                uint64_t current_time,
+                                                const char* engagement_id,
+                                                const char* const* claim_keys,
+                                                const char* const* claim_values,
+                                                size_t claim_count,
+                                                lzrc_buffer* output,
+                                                lzrc_error* error);
 
 LZRC_API int32_t lzrc_base64_encode(const uint8_t* data,
                                     size_t data_len,

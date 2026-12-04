@@ -14,9 +14,9 @@
 #include "lzrc/hybrid.hpp"
 #include "lzrc/license.hpp"
 #include "lzrc/mlkem1024.hpp"
-#include "lzrc/payload.hpp"
+#include "lzrc/binary_envelope.hpp"
 #include "lzrc/session.hpp"
-#include "lzrc/shellcode.hpp"
+#include "lzrc/protected_code_image.hpp"
 #include "lzrc/vault.hpp"
 
 using namespace lzrc;
@@ -98,7 +98,7 @@ int32_t copy_out(string_view source, lzrc_buffer* output) noexcept {
     return 0;
 }
 
-bool fill_shellcode_policy(ShellcodePolicy& policy,
+bool fill_protected_code_image_policy(ProtectedCodeImagePolicy& policy,
                            uint32_t flags,
                            uint64_t not_before,
                            uint64_t expires_at,
@@ -125,7 +125,7 @@ bool fill_shellcode_policy(ShellcodePolicy& policy,
     for (size_t index = 0; index < claim_count; ++index) {
         if (claim_keys[index] == nullptr || claim_values[index] == nullptr) {
             set_error(error, ErrorCode::invalid_argument,
-                      "shellcode claim keys and values must not be null");
+                      "protected code image claim keys and values must not be null");
             return false;
         }
         policy.claims.emplace_back(claim_keys[index], claim_values[index]);
@@ -258,19 +258,19 @@ int32_t lzrc_open_envelope(const uint8_t* secret_key,
     return status;
 }
 
-int32_t lzrc_seal_payload(const uint8_t* public_key,
-                          const uint8_t* plaintext,
-                          size_t plaintext_len,
-                          const uint8_t* associated_data,
-                          size_t associated_data_len,
-                          lzrc_buffer* output,
-                          lzrc_error* error) {
+int32_t lzrc_seal_binary_envelope(const uint8_t* public_key,
+                                  const uint8_t* plaintext,
+                                  size_t plaintext_len,
+                                  const uint8_t* associated_data,
+                                  size_t associated_data_len,
+                                  lzrc_buffer* output,
+                                  lzrc_error* error) {
     clear_error(error);
     if (public_key == nullptr || output == nullptr || (plaintext == nullptr && plaintext_len != 0)) {
-        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_seal_payload");
+        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_seal_binary_envelope");
         return -2;
     }
-    auto sealed = seal_payload(view(public_key, LZRC_PUBLIC_KEY_BYTES),
+    auto sealed = seal_binary_envelope(view(public_key, LZRC_PUBLIC_KEY_BYTES),
                                view(plaintext, plaintext_len),
                                view(associated_data, associated_data_len));
     if (!sealed) {
@@ -283,20 +283,20 @@ int32_t lzrc_seal_payload(const uint8_t* public_key,
     return status;
 }
 
-int32_t lzrc_open_payload(const uint8_t* secret_key,
-                          const uint8_t* sealed_payload,
-                          size_t sealed_len,
-                          const uint8_t* associated_data,
-                          size_t associated_data_len,
-                          lzrc_buffer* output,
-                          lzrc_error* error) {
+int32_t lzrc_open_binary_envelope(const uint8_t* secret_key,
+                                  const uint8_t* sealed_binary_envelope,
+                                  size_t sealed_len,
+                                  const uint8_t* associated_data,
+                                  size_t associated_data_len,
+                                  lzrc_buffer* output,
+                                  lzrc_error* error) {
     clear_error(error);
-    if (secret_key == nullptr || sealed_payload == nullptr || output == nullptr) {
-        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_open_payload");
+    if (secret_key == nullptr || sealed_binary_envelope == nullptr || output == nullptr) {
+        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_open_binary_envelope");
         return -2;
     }
-    auto opened = open_payload(view(secret_key, LZRC_SECRET_KEY_BYTES),
-                               view(sealed_payload, sealed_len),
+    auto opened = open_binary_envelope(view(secret_key, LZRC_SECRET_KEY_BYTES),
+                               view(sealed_binary_envelope, sealed_len),
                                view(associated_data, associated_data_len));
     if (!opened) {
         return fail(error, opened.error());
@@ -308,30 +308,30 @@ int32_t lzrc_open_payload(const uint8_t* secret_key,
     return status;
 }
 
-int32_t lzrc_seal_shellcode(const uint8_t* public_key,
-                            const uint8_t* shellcode,
-                            size_t shellcode_len,
-                            uint32_t flags,
-                            uint64_t not_before,
-                            uint64_t expires_at,
-                            const char* engagement_id,
-                            const char* const* claim_keys,
-                            const char* const* claim_values,
-                            size_t claim_count,
-                            lzrc_buffer* output,
-                            lzrc_error* error) {
+int32_t lzrc_seal_protected_code_image(const uint8_t* public_key,
+                                       const uint8_t* protected_code_image,
+                                       size_t protected_code_image_len,
+                                       uint32_t flags,
+                                       uint64_t not_before,
+                                       uint64_t expires_at,
+                                       const char* engagement_id,
+                                       const char* const* claim_keys,
+                                       const char* const* claim_values,
+                                       size_t claim_count,
+                                       lzrc_buffer* output,
+                                       lzrc_error* error) {
     clear_error(error);
-    if (public_key == nullptr || shellcode == nullptr || shellcode_len == 0 || output == nullptr) {
-        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_seal_shellcode");
+    if (public_key == nullptr || protected_code_image == nullptr || protected_code_image_len == 0 || output == nullptr) {
+        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_seal_protected_code_image");
         return -2;
     }
-    ShellcodePolicy policy;
-    if (!fill_shellcode_policy(policy, flags, not_before, expires_at, engagement_id,
+    ProtectedCodeImagePolicy policy;
+    if (!fill_protected_code_image_policy(policy, flags, not_before, expires_at, engagement_id,
                                claim_keys, claim_values, claim_count, error)) {
         return -2;
     }
-    auto sealed = seal_shellcode(view(public_key, LZRC_PUBLIC_KEY_BYTES),
-                                 view(shellcode, shellcode_len),
+    auto sealed = seal_protected_code_image(view(public_key, LZRC_PUBLIC_KEY_BYTES),
+                                 view(protected_code_image, protected_code_image_len),
                                  policy);
     if (!sealed) {
         return fail(error, sealed.error());
@@ -343,28 +343,28 @@ int32_t lzrc_seal_shellcode(const uint8_t* public_key,
     return status;
 }
 
-int32_t lzrc_open_shellcode(const uint8_t* secret_key,
-                            const uint8_t* sealed,
-                            size_t sealed_len,
-                            uint32_t flags,
-                            uint64_t current_time,
-                            const char* engagement_id,
-                            const char* const* claim_keys,
-                            const char* const* claim_values,
-                            size_t claim_count,
-                            lzrc_buffer* output,
-                            lzrc_error* error) {
+int32_t lzrc_open_protected_code_image(const uint8_t* secret_key,
+                                       const uint8_t* sealed,
+                                       size_t sealed_len,
+                                       uint32_t flags,
+                                       uint64_t current_time,
+                                       const char* engagement_id,
+                                       const char* const* claim_keys,
+                                       const char* const* claim_values,
+                                       size_t claim_count,
+                                       lzrc_buffer* output,
+                                       lzrc_error* error) {
     clear_error(error);
     if (secret_key == nullptr || sealed == nullptr || output == nullptr) {
-        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_open_shellcode");
+        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_open_protected_code_image");
         return -2;
     }
-    ShellcodePolicy policy;
-    if (!fill_shellcode_policy(policy, flags, 0, 0, engagement_id,
+    ProtectedCodeImagePolicy policy;
+    if (!fill_protected_code_image_policy(policy, flags, 0, 0, engagement_id,
                                claim_keys, claim_values, claim_count, error)) {
         return -2;
     }
-    auto opened = open_shellcode(view(secret_key, LZRC_SECRET_KEY_BYTES),
+    auto opened = open_protected_code_image(view(secret_key, LZRC_SECRET_KEY_BYTES),
                                  view(sealed, sealed_len),
                                  policy,
                                  current_time);

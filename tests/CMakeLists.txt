@@ -2,9 +2,9 @@ set(LZRC_TEST_SOURCES
     test_crypto.cpp
     test_mlkem.cpp
     test_envelope.cpp
-    test_payload.cpp
+    test_binary_envelope.cpp
     test_session.cpp
-    test_shellcode.cpp
+    test_protected_code_image.cpp
     test_strings.cpp
     test_license_vault.cpp
     test_timing.cpp
@@ -33,7 +33,7 @@ foreach(source IN LISTS LZRC_TEST_SOURCES)
     add_test(NAME ${name} COMMAND ${name})
 endforeach()
 
-# The CLI smoke test exercises key generation, payload sealing, and opening
+# The CLI smoke test exercises key generation, binary envelope sealing, and opening
 # through the installed command line interface surface.
 if(LZRC_BUILD_CLI)
     add_test(NAME cli_round_trip

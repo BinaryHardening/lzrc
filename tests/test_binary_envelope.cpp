@@ -5,7 +5,7 @@
 #include <string>
 
 #include "lzrc/mlkem1024.hpp"
-#include "lzrc/payload.hpp"
+#include "lzrc/binary_envelope.hpp"
 
 using namespace lzrc;
 using namespace std;
@@ -30,12 +30,12 @@ void test_round_trip_sizes() {
         for (size_t index = 0; index < size; ++index) {
             plaintext.data()[index] = static_cast<byte>((index * 31U + 7U) & 0xffU);
         }
-        auto sealed = seal_payload(public_key, plaintext.as_span(), bytes("artifact"));
+        auto sealed = seal_binary_envelope(public_key, plaintext.as_span(), bytes("artifact"));
         CHECK(sealed.has_value());
         if (!sealed) {
             continue;
         }
-        auto opened = open_payload(secret_key, sealed->as_span(), bytes("artifact"));
+        auto opened = open_binary_envelope(secret_key, sealed->as_span(), bytes("artifact"));
         CHECK(opened.has_value());
         if (opened) {
             CHECK(opened->size() == plaintext.size());
@@ -52,7 +52,7 @@ void test_rejects_chunk_tampering() {
     }
     const span<const byte> public_key(pair->public_key.data(), pair->public_key.size());
     string message(5000, 'z');
-    auto sealed = seal_payload(public_key, bytes(message));
+    auto sealed = seal_binary_envelope(public_key, bytes(message));
     CHECK(sealed.has_value());
     if (!sealed) {
         return;
@@ -60,7 +60,7 @@ void test_rejects_chunk_tampering() {
 
     SecureVector tampered(sealed->as_span());
     tampered.data()[tampered.size() / 2] ^= byte{0x80};
-    CHECK(!open_payload(pair->secret_key.as_span(), tampered.as_span()).has_value());
+    CHECK(!open_binary_envelope(pair->secret_key.as_span(), tampered.as_span()).has_value());
 }
 
 void test_rejects_truncation() {
@@ -70,14 +70,14 @@ void test_rejects_truncation() {
         return;
     }
     string message(3000, 'q');
-    auto sealed = seal_payload(span<const byte>(pair->public_key.data(), pair->public_key.size()), bytes(message));
+    auto sealed = seal_binary_envelope(span<const byte>(pair->public_key.data(), pair->public_key.size()), bytes(message));
     CHECK(sealed.has_value());
     if (!sealed) {
         return;
     }
     SecureVector truncated(sealed->as_span());
     truncated.resize(truncated.size() - 20);
-    CHECK(!open_payload(pair->secret_key.as_span(), truncated.as_span()).has_value());
+    CHECK(!open_binary_envelope(pair->secret_key.as_span(), truncated.as_span()).has_value());
 }
 
 void test_stream_round_trip() {
@@ -126,5 +126,5 @@ int main() {
     test_rejects_chunk_tampering();
     test_rejects_truncation();
     test_stream_round_trip();
-    return lzrc::test::summary("test_payload");
+    return lzrc::test::summary("test_binary_envelope");
 }

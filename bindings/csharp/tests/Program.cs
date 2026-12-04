@@ -27,9 +27,9 @@ catch (LzrcException)
 {
 }
 
-byte[] payload = LzrcLibrary.SealPayload(pair.PublicKey, new byte[70000], ".text"u8.ToArray());
-byte[] payloadOpened = LzrcLibrary.OpenPayload(pair.SecretKey, payload, ".text"u8.ToArray());
-Assert(payloadOpened.Length == 70000, "payload round trip");
+byte[] binaryEnvelope = LzrcLibrary.SealBinaryEnvelope(pair.PublicKey, new byte[70000], ".text"u8.ToArray());
+byte[] binaryEnvelopeOpened = LzrcLibrary.OpenBinaryEnvelope(pair.SecretKey, binaryEnvelope, ".text"u8.ToArray());
+Assert(binaryEnvelopeOpened.Length == 70000, "binary envelope round trip");
 
 string encoded = LzrcLibrary.Base64Encode(envelope);
 Assert(LzrcLibrary.Base64Decode(encoded).SequenceEqual(envelope), "base64 round trip");

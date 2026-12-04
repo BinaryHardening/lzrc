@@ -12,11 +12,11 @@ fn envelope_round_trip() {
 }
 
 #[test]
-fn payload_and_base64_round_trip() {
+fn binary_envelope_and_base64_round_trip() {
     let (public_key, secret_key) = lzrc::generate_keypair().unwrap();
     let message = vec![0x5a; 70000];
-    let sealed = lzrc::seal_payload(&public_key, &message, b").text").unwrap();
-    let opened = lzrc::open_payload(&secret_key, &sealed, b").text").unwrap();
+    let sealed = lzrc::seal_binary_envelope(&public_key, &message, b").text").unwrap();
+    let opened = lzrc::open_binary_envelope(&secret_key, &sealed, b").text").unwrap();
     assert_eq!(opened, message);
     let encoded = lzrc::base64_encode(&sealed).unwrap();
     let decoded = lzrc::base64_decode(&encoded).unwrap();

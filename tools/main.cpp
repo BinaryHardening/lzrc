@@ -15,7 +15,7 @@
 #include "lzrc/error.hpp"
 #include "lzrc/license.hpp"
 #include "lzrc/mlkem1024.hpp"
-#include "lzrc/payload.hpp"
+#include "lzrc/binary_envelope.hpp"
 #include "lzrc/secure.hpp"
 #include "lzrc/session.hpp"
 #include "lzrc/strings.hpp"
@@ -88,8 +88,8 @@ void usage() {
         "Commands:\n"
         "  keygen       --public <pk> --secret <sk> [--seed <file>]\n"
         "  fingerprint  --key <pk>\n"
-        "  seal         --key <pk> --in <file> --out <file> [--label <text>] [--payload]\n"
-        "  open         --key <sk> --in <file> --out <file> [--label <text>] [--payload]\n"
+        "  seal         --key <pk> --in <file> --out <file> [--label <text>] [--binary-envelope]\n"
+        "  open         --key <sk> --in <file> --out <file> [--label <text>] [--binary-envelope]\n"
         "  seal-text    --key <pk> --text <text> [--label <text>] [--hex]\n"
         "  open-text    --key <sk> --blob <hex|base64> [--label <text>]\n"
         "  protect        --key <pk> --text <text> [--label <text>] [--cpp <name>] [--out <file>]\n"
@@ -104,8 +104,8 @@ void usage() {
         "\n"
         "Examples:\n"
         "  lzrc keygen --public recipient.pk --secret recipient.sk\n"
-        "  lzrc seal --key recipient.pk --in payload.bin --out payload.lzrc --payload\n"
-        "  lzrc open --key recipient.sk --in payload.lzrc --out payload.bin --payload\n";
+        "  lzrc seal --key recipient.pk --in artifact.bin --out artifact.lzrc --binary-envelope\n"
+        "  lzrc open --key recipient.sk --in artifact.lzrc --out artifact.bin --binary-envelope\n";
 }
 
 map<string, string> parse_options(int argc, char** argv, int start) {
@@ -116,7 +116,7 @@ map<string, string> parse_options(int argc, char** argv, int start) {
             continue;
         }
         const string name = argument.substr(2);
-        if (name == "hex" || name == "payload" || name == "base64") {
+        if (name == "hex" || name == "binary-envelope" || name == "base64") {
             options[name] = "1";
             continue;
         }
@@ -198,7 +198,7 @@ int command_fingerprint(const map<string, string>& options) {
 }
 
 int command_seal_or_open(const map<string, string>& options, bool open_mode) {
-    const bool payload_mode = has(options, "payload");
+    const bool binary_envelope_mode = has(options, "binary-envelope");
     const string key_path = get(options, "key");
     const string input_path = get(options, "in");
     const string output_path = get(options, "out");
@@ -221,13 +221,13 @@ int command_seal_or_open(const map<string, string>& options, bool open_mode) {
 
     auto transform = [&]() -> Result<SecureVector> {
         if (open_mode) {
-            if (payload_mode) {
-                return open_payload(key.as_span(), input.as_span(), as_bytes(label));
+            if (binary_envelope_mode) {
+                return open_binary_envelope(key.as_span(), input.as_span(), as_bytes(label));
             }
             return open_envelope(key.as_span(), input.as_span(), as_bytes(label));
         }
-        if (payload_mode) {
-            return seal_payload(key.as_span(), input.as_span(), as_bytes(label));
+        if (binary_envelope_mode) {
+            return seal_binary_envelope(key.as_span(), input.as_span(), as_bytes(label));
         }
         return seal_envelope(key.as_span(), input.as_span(), as_bytes(label));
     };

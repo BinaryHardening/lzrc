@@ -87,11 +87,11 @@ internal static class Native
         IntPtr associatedData, UIntPtr associatedDataLen, out Buffer output, out Error error);
 
     [DllImport("lzrc", CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int lzrc_seal_payload(IntPtr publicKey, IntPtr plaintext, UIntPtr plaintextLen,
+    internal static extern int lzrc_seal_binary_envelope(IntPtr publicKey, IntPtr plaintext, UIntPtr plaintextLen,
         IntPtr associatedData, UIntPtr associatedDataLen, out Buffer output, out Error error);
 
     [DllImport("lzrc", CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int lzrc_open_payload(IntPtr secretKey, IntPtr payload, UIntPtr payloadLen,
+    internal static extern int lzrc_open_binary_envelope(IntPtr secretKey, IntPtr binaryEnvelope, UIntPtr binaryEnvelopeLen,
         IntPtr associatedData, UIntPtr associatedDataLen, out Buffer output, out Error error);
 
     [DllImport("lzrc", CallingConvention = CallingConvention.Cdecl)]
@@ -178,11 +178,11 @@ public static class LzrcLibrary
     public static byte[] OpenEnvelope(byte[] secretKey, byte[] envelope, byte[] associatedData) =>
         Call(Native.lzrc_open_envelope, secretKey, envelope, associatedData);
 
-    public static byte[] SealPayload(byte[] publicKey, byte[] plaintext, byte[] associatedData) =>
-        Call(Native.lzrc_seal_payload, publicKey, plaintext, associatedData);
+    public static byte[] SealBinaryEnvelope(byte[] publicKey, byte[] plaintext, byte[] associatedData) =>
+        Call(Native.lzrc_seal_binary_envelope, publicKey, plaintext, associatedData);
 
-    public static byte[] OpenPayload(byte[] secretKey, byte[] payload, byte[] associatedData) =>
-        Call(Native.lzrc_open_payload, secretKey, payload, associatedData);
+    public static byte[] OpenBinaryEnvelope(byte[] secretKey, byte[] binaryEnvelope, byte[] associatedData) =>
+        Call(Native.lzrc_open_binary_envelope, secretKey, binaryEnvelope, associatedData);
 
     public static string Base64Encode(byte[] data)
     {

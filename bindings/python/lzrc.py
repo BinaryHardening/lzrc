@@ -63,7 +63,7 @@ class Lzrc:
 
         sealed_signature = [byte_pointer, byte_pointer, ctypes.c_size_t, byte_pointer,
                             ctypes.c_size_t, buffer_pointer, error_pointer]
-        for name in ("lzrc_seal_envelope", "lzrc_open_envelope", "lzrc_seal_payload", "lzrc_open_payload"):
+        for name in ("lzrc_seal_envelope", "lzrc_open_envelope", "lzrc_seal_binary_envelope", "lzrc_open_binary_envelope"):
             function = getattr(library, name)
             function.argtypes = sealed_signature
             function.restype = ctypes.c_int32
@@ -159,11 +159,11 @@ class Lzrc:
     def open_envelope(self, secret_key, envelope, associated_data=b""):
         return self._open("lzrc_open_envelope", secret_key, envelope, associated_data)
 
-    def seal_payload(self, public_key, plaintext, associated_data=b""):
-        return self._seal("lzrc_seal_payload", public_key, plaintext, associated_data)
+    def seal_binary_envelope(self, public_key, plaintext, associated_data=b""):
+        return self._seal("lzrc_seal_binary_envelope", public_key, plaintext, associated_data)
 
-    def open_payload(self, secret_key, payload, associated_data=b""):
-        return self._open("lzrc_open_payload", secret_key, payload, associated_data)
+    def open_binary_envelope(self, secret_key, binary_envelope, associated_data=b""):
+        return self._open("lzrc_open_binary_envelope", secret_key, binary_envelope, associated_data)
 
     def base64_encode(self, data):
         source, _ = self._buffer(data)

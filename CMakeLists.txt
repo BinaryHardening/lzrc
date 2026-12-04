@@ -61,10 +61,10 @@ set(LZRC_SOURCES
     src/mesh.cpp
     src/mlkem.cpp
     src/onion.cpp
-    src/payload.cpp
+    src/binary_envelope.cpp
     src/selftest.cpp
     src/session.cpp
-    src/shellcode.cpp
+    src/protected_code_image.cpp
     src/strings.cpp
     src/threshold.cpp
     src/transport.cpp
@@ -87,11 +87,11 @@ set(LZRC_PUBLIC_HEADERS
     include/lzrc/mesh.hpp
     include/lzrc/mlkem1024.hpp
     include/lzrc/onion.hpp
-    include/lzrc/payload.hpp
+    include/lzrc/binary_envelope.hpp
     include/lzrc/secure.hpp
     include/lzrc/selftest.hpp
     include/lzrc/session.hpp
-    include/lzrc/shellcode.hpp
+    include/lzrc/protected_code_image.hpp
     include/lzrc/strings.hpp
     include/lzrc/threshold.hpp
     include/lzrc/transport.hpp

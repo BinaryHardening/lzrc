@@ -2,7 +2,7 @@
 //  1. Envelope uint64_t length-wraparound integer overflow attack
 //  2. Envelope reserved-flag, KEM-ciphertext, nonce, tag, and trailing-byte tampering
 //  3. Non-canonical ML-KEM-1024 public key attack (coefficient >= q = 3329)
-//  4. Payload chunk-reordering, truncation, and trailing-garbage attacks
+//  4. BinaryEnvelope chunk-reordering, truncation, and trailing-garbage attacks
 //  5. Session cross-direction reflection attack
 //  6. Session handshake downgrade / reserved-flag / transcript tampering
 //  7. Session failed-handshake secret cleanup (cannot retry stale state)
@@ -21,7 +21,7 @@
 #include "lzrc/envelope.hpp"
 #include "lzrc/license.hpp"
 #include "lzrc/mlkem1024.hpp"
-#include "lzrc/payload.hpp"
+#include "lzrc/binary_envelope.hpp"
 #include "lzrc/session.hpp"
 #include "lzrc/transport.hpp"
 #include "lzrc/vault.hpp"
@@ -97,18 +97,18 @@ void attack_non_canonical_mlkem_public_key() {
     CHECK_MESSAGE(!seal_text(bad_pk, "test").has_value(), "seal_envelope must reject non-canonical pk");
 }
 
-void attack_payload_reorder_truncate_and_append() {
+void attack_binary_envelope_reorder_truncate_and_append() {
     auto kp = mlkem1024_generate();
     CHECK(kp.has_value());
 
     // 3 chunks of 1024 bytes each
     SecureVector plain(3072);
     for (size_t i = 0; i < plain.size(); ++i) plain.data()[i] = static_cast<byte>(i & 0xFF);
-    auto sealed = seal_payload(kp->public_key, plain.as_span(), {}, 1024);
+    auto sealed = seal_binary_envelope(kp->public_key, plain.as_span(), {}, 1024);
     CHECK(sealed.has_value());
 
-    const size_t chunks_start = payload_header_bytes + mlkem1024_ciphertext_bytes;
-    const size_t chunk_total = payload_chunk_header_bytes + 1024 + 16;
+    const size_t chunks_start = binary_envelope_header_bytes + mlkem1024_ciphertext_bytes;
+    const size_t chunk_total = binary_envelope_chunk_header_bytes + 1024 + 16;
 
     // 1. Chunk reorder attack: swap chunk 0 and chunk 1
     {
@@ -117,15 +117,15 @@ void attack_payload_reorder_truncate_and_append() {
         memcpy(tmp.data(), swapped.data() + chunks_start, chunk_total);
         memcpy(swapped.data() + chunks_start, swapped.data() + chunks_start + chunk_total, chunk_total);
         memcpy(swapped.data() + chunks_start + chunk_total, tmp.data(), chunk_total);
-        CHECK_MESSAGE(!open_payload(kp->secret_key.as_span(), swapped.as_span()).has_value(),
-                      "reordered payload chunks must be rejected");
+        CHECK_MESSAGE(!open_binary_envelope(kp->secret_key.as_span(), swapped.as_span()).has_value(),
+                      "reordered binary_envelope chunks must be rejected");
     }
 
     // 2. Truncation attack: drop final chunk
     {
         const span<const byte> truncated = sealed->as_span().first(chunks_start + 2 * chunk_total);
-        CHECK_MESSAGE(!open_payload(kp->secret_key.as_span(), truncated).has_value(),
-                      "truncated payload missing final chunk must be rejected");
+        CHECK_MESSAGE(!open_binary_envelope(kp->secret_key.as_span(), truncated).has_value(),
+                      "truncated binary_envelope missing final chunk must be rejected");
     }
 
     // 3. Trailing garbage appended after final chunk
@@ -133,8 +133,8 @@ void attack_payload_reorder_truncate_and_append() {
         SecureVector extended(*sealed);
         const byte junk[4] = {byte{1}, byte{2}, byte{3}, byte{4}};
         extended.append(span<const byte>(junk, 4));
-        CHECK_MESSAGE(!open_payload(kp->secret_key.as_span(), extended.as_span()).has_value(),
-                      "payload with trailing bytes must be rejected");
+        CHECK_MESSAGE(!open_binary_envelope(kp->secret_key.as_span(), extended.as_span()).has_value(),
+                      "binary_envelope with trailing bytes must be rejected");
     }
 }
 
@@ -237,7 +237,7 @@ void attack_tcp_oversized_frame_and_slowloris() {
 int main() {
     attack_envelope_integer_overflow_and_tamper();
     attack_non_canonical_mlkem_public_key();
-    attack_payload_reorder_truncate_and_append();
+    attack_binary_envelope_reorder_truncate_and_append();
     attack_session_reflection_downgrade_and_stale_state();
     attack_tcp_oversized_frame_and_slowloris();
     return lzrc::test::summary("test_attacks");
