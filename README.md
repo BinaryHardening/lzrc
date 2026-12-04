@@ -37,6 +37,7 @@
 | --- | --- |
 | `include/lzrc/envelope.hpp` | One-shot authenticated ML-KEM-1024 envelopes with optional associated data. |
 | `include/lzrc/envkey.hpp` | Environmental keying (`env_seal` / `env_open`): binds ML-KEM-1024 decryption to secret target claims (domain, host, OS) and an authenticated time window for cryptographic scope enforcement. |
+| `include/lzrc/engagement.hpp` | Authorized operations safety guard (`EngagementGuard`): enforces Rules-of-Engagement target allowlists/exclusions, time windows, and an authenticated PQ emergency kill-switch while logging every decision into an encrypted `AuditLedger`. |
 | `include/lzrc/payload.hpp` | Multi-chunk authenticated sealing for large binaries and resources with per-chunk nonces and final-chunk binding. |
 | `include/lzrc/strings.hpp` | Build-time string literal sealing and C++ source generation (`protect_string_as_cpp_source`). |
 | `include/lzrc/license.hpp` | Encrypted, device-bound, expiring software license tokens with 64-bit feature bitmasks. |

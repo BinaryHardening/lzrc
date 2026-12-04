@@ -49,6 +49,7 @@ set(LZRC_SOURCES
     src/base64.cpp
     src/capi.cpp
     src/crypto.cpp
+    src/engagement.cpp
     src/envelope.cpp
     src/envkey.cpp
     src/group.cpp
@@ -71,6 +72,7 @@ set(LZRC_SOURCES
 set(LZRC_PUBLIC_HEADERS
     include/lzrc/base64.hpp
     include/lzrc/crypto.hpp
+    include/lzrc/engagement.hpp
     include/lzrc/envelope.hpp
     include/lzrc/envkey.hpp
     include/lzrc/error.hpp
