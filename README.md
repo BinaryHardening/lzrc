@@ -36,6 +36,7 @@
 | Header | Purpose |
 | --- | --- |
 | `include/lzrc/envelope.hpp` | One-shot authenticated ML-KEM-1024 envelopes with optional associated data. |
+| `include/lzrc/envkey.hpp` | Environmental keying (`env_seal` / `env_open`): binds ML-KEM-1024 decryption to secret target claims (domain, host, OS) and an authenticated time window for cryptographic scope enforcement. |
 | `include/lzrc/payload.hpp` | Multi-chunk authenticated sealing for large binaries and resources with per-chunk nonces and final-chunk binding. |
 | `include/lzrc/strings.hpp` | Build-time string literal sealing and C++ source generation (`protect_string_as_cpp_source`). |
 | `include/lzrc/license.hpp` | Encrypted, device-bound, expiring software license tokens with 64-bit feature bitmasks. |
@@ -50,6 +51,7 @@
 | `include/lzrc/session.hpp` | Authenticated ML-KEM-1024 session protocol with directional traffic keys, sequence replay protection, and mid-session forward-secret rekeying (`rekey_initiate` / `rekey_accept`). |
 | `include/lzrc/transport.hpp` | Cross-platform framed PQ TCP/pipe channel (`SecureChannel`, `TcpListener`, `ByteStream`) with DoS frame limits and Slowloris socket timeouts. |
 | `include/lzrc/mesh.hpp` | KEMTLS-style mutual ML-KEM-1024 device mesh (`MutualChannel`, `DeviceRegistry`) with pinned fingerprint allowlists. |
+| `include/lzrc/onion.hpp` | Post-quantum multi-hop onion routing (`onion_wrap` / `onion_peel`) with up to 8 nested ML-KEM-1024 + ChaCha20-Poly1305 layers so intermediate relays never see plaintext or downstream routes. |
 
 ### Tooling and verification
 

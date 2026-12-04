@@ -50,6 +50,7 @@ set(LZRC_SOURCES
     src/capi.cpp
     src/crypto.cpp
     src/envelope.cpp
+    src/envkey.cpp
     src/group.cpp
     src/hybrid.cpp
     src/keystore.cpp
@@ -58,6 +59,7 @@ set(LZRC_SOURCES
     src/memguard.cpp
     src/mesh.cpp
     src/mlkem.cpp
+    src/onion.cpp
     src/payload.cpp
     src/selftest.cpp
     src/session.cpp
@@ -70,6 +72,7 @@ set(LZRC_PUBLIC_HEADERS
     include/lzrc/base64.hpp
     include/lzrc/crypto.hpp
     include/lzrc/envelope.hpp
+    include/lzrc/envkey.hpp
     include/lzrc/error.hpp
     include/lzrc/group.hpp
     include/lzrc/hybrid.hpp
@@ -80,6 +83,7 @@ set(LZRC_PUBLIC_HEADERS
     include/lzrc/memguard.hpp
     include/lzrc/mesh.hpp
     include/lzrc/mlkem1024.hpp
+    include/lzrc/onion.hpp
     include/lzrc/payload.hpp
     include/lzrc/secure.hpp
     include/lzrc/selftest.hpp
