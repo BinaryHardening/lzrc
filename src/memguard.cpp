@@ -40,6 +40,8 @@ bool set_os_protect(void* addr, size_t length, PageAccess mode) noexcept {
         prot = PAGE_READONLY;
     } else if (mode == PageAccess::no_access) {
         prot = PAGE_NOACCESS;
+    } else if (mode == PageAccess::read_execute) {
+        prot = PAGE_EXECUTE_READ;
     }
     DWORD old_prot = 0;
     return VirtualProtect(addr, length, prot, &old_prot) != 0;
@@ -49,6 +51,8 @@ bool set_os_protect(void* addr, size_t length, PageAccess mode) noexcept {
         prot = PROT_READ;
     } else if (mode == PageAccess::no_access) {
         prot = PROT_NONE;
+    } else if (mode == PageAccess::read_execute) {
+        prot = PROT_READ | PROT_EXEC;
     }
     return mprotect(addr, length, prot) == 0;
 #endif
@@ -206,6 +210,17 @@ Result<void> GuardedBuffer::protect_readwrite() noexcept {
         return unexpected(Error(ErrorCode::internal_error, "failed to set READWRITE page protection"));
     }
     access_ = PageAccess::read_write;
+    return {};
+}
+
+Result<void> GuardedBuffer::protect_executable() noexcept {
+    if (data_ == nullptr) {
+        return {};
+    }
+    if (!set_os_protect(data_, data_region_size_, PageAccess::read_execute)) {
+        return unexpected(Error(ErrorCode::internal_error, "failed to set READ_EXECUTE page protection"));
+    }
+    access_ = PageAccess::read_execute;
     return {};
 }
 

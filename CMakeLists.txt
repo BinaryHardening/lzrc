@@ -64,6 +64,7 @@ set(LZRC_SOURCES
     src/payload.cpp
     src/selftest.cpp
     src/session.cpp
+    src/shellcode.cpp
     src/strings.cpp
     src/threshold.cpp
     src/transport.cpp
@@ -90,6 +91,7 @@ set(LZRC_PUBLIC_HEADERS
     include/lzrc/secure.hpp
     include/lzrc/selftest.hpp
     include/lzrc/session.hpp
+    include/lzrc/shellcode.hpp
     include/lzrc/strings.hpp
     include/lzrc/threshold.hpp
     include/lzrc/transport.hpp
