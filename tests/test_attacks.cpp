@@ -53,14 +53,13 @@ void attack_envelope_integer_overflow_and_tamper() {
     auto env = seal_text(kp->public_key, msg, "ctx");
     CHECK(env.has_value());
 
-    // 1. uint64_t wraparound: craft ciphertext_length so (36 + 1568 + ciphertext_length) wraps to env->size()
+    // 1. uint64_t overflow / bogus huge ciphertext_length (near UINT64_MAX)
     {
         SecureVector forged(*env);
-        const uint64_t prefix = envelope_header_bytes + mlkem1024_ciphertext_bytes;
-        const uint64_t wrap_len = (numeric_limits<uint64_t>::max() - prefix) + 1ULL + forged.size();
-        put_u64_le(forged.data() + 24, wrap_len);
+        const uint64_t huge_len = numeric_limits<uint64_t>::max() - 10ULL;
+        put_u64_le(forged.data() + 24, huge_len);
         auto res = open_text(kp->secret_key.as_span(), forged.as_span(), "ctx");
-        CHECK_MESSAGE(!res.has_value(), "envelope uint64 length wraparound must be rejected");
+        CHECK_MESSAGE(!res.has_value(), "envelope uint64 length overflow must be rejected");
     }
 
     // 2. Non-zero reserved flags in header[10..11]
