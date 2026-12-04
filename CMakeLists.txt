@@ -52,11 +52,14 @@ set(LZRC_SOURCES
     src/envelope.cpp
     src/group.cpp
     src/hybrid.cpp
+    src/keystore.cpp
     src/ledger.cpp
     src/license.cpp
+    src/memguard.cpp
     src/mesh.cpp
     src/mlkem.cpp
     src/payload.cpp
+    src/selftest.cpp
     src/session.cpp
     src/strings.cpp
     src/threshold.cpp
@@ -70,13 +73,16 @@ set(LZRC_PUBLIC_HEADERS
     include/lzrc/error.hpp
     include/lzrc/group.hpp
     include/lzrc/hybrid.hpp
+    include/lzrc/keystore.hpp
     include/lzrc/ledger.hpp
     include/lzrc/license.hpp
     include/lzrc/lzrc.h
+    include/lzrc/memguard.hpp
     include/lzrc/mesh.hpp
     include/lzrc/mlkem1024.hpp
     include/lzrc/payload.hpp
     include/lzrc/secure.hpp
+    include/lzrc/selftest.hpp
     include/lzrc/session.hpp
     include/lzrc/strings.hpp
     include/lzrc/threshold.hpp
