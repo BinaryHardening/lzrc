@@ -14,6 +14,7 @@
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 #endif
 
@@ -308,7 +309,24 @@ Result<TcpListener> TcpListener::bind(string_view host, uint16_t port) {
     return listener;
 }
 
-Result<unique_ptr<ByteStream>> TcpListener::accept_raw() {
+void apply_socket_timeouts(uintptr_t sock, uint32_t timeout_ms) noexcept {
+    if (sock == kInvalidSocket || timeout_ms == 0) {
+        return;
+    }
+#if defined(_WIN32)
+    DWORD tv = static_cast<DWORD>(timeout_ms);
+    setsockopt(to_native(sock), SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&tv), sizeof(tv));
+    setsockopt(to_native(sock), SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&tv), sizeof(tv));
+#else
+    timeval tv{};
+    tv.tv_sec = static_cast<time_t>(timeout_ms / 1000U);
+    tv.tv_usec = static_cast<suseconds_t>((timeout_ms % 1000U) * 1000U);
+    setsockopt(to_native(sock), SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    setsockopt(to_native(sock), SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+#endif
+}
+
+Result<unique_ptr<ByteStream>> TcpListener::accept_raw(uint32_t io_timeout_ms) {
     if (socket_ == kInvalidSocket) {
         return unexpected(Error(ErrorCode::io_error, "listener is closed"));
     }
@@ -318,17 +336,19 @@ Result<unique_ptr<ByteStream>> TcpListener::accept_raw() {
     }
     int nodelay = 1;
     setsockopt(to_native(client), IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&nodelay), sizeof(nodelay));
+    apply_socket_timeouts(client, io_timeout_ms);
     return make_unique<TcpByteStream>(client);
 }
 
 Result<SecureChannel> TcpListener::accept_secure(span<const byte> server_secret_key,
-                                                 uint32_t max_frame_bytes) {
-    auto raw = accept_raw();
+                                                 uint32_t max_frame_bytes,
+                                                 uint32_t io_timeout_ms) {
+    auto raw = accept_raw(io_timeout_ms);
     if (!raw) return unexpected(raw.error());
     return SecureChannel::accept(move(*raw), server_secret_key, max_frame_bytes);
 }
 
-Result<unique_ptr<ByteStream>> connect_tcp_raw(string_view host, uint16_t port) {
+Result<unique_ptr<ByteStream>> connect_tcp_raw(string_view host, uint16_t port, uint32_t io_timeout_ms) {
     if (!ensure_sockets_init()) {
         return unexpected(Error(ErrorCode::io_error, "failed to initialize network stack"));
     }
@@ -343,6 +363,7 @@ Result<unique_ptr<ByteStream>> connect_tcp_raw(string_view host, uint16_t port) 
     if (sock == kInvalidSocket) {
         return unexpected(Error(ErrorCode::io_error, "socket creation failed"));
     }
+    apply_socket_timeouts(sock, io_timeout_ms);
     if (::connect(to_native(sock), reinterpret_cast<const sockaddr*>(&addr), sizeof(addr)) != 0) {
         close_native(sock);
         return unexpected(Error(ErrorCode::io_error, "TCP connect failed"));
@@ -355,8 +376,9 @@ Result<unique_ptr<ByteStream>> connect_tcp_raw(string_view host, uint16_t port) 
 Result<SecureChannel> connect_tcp_secure(string_view host,
                                          uint16_t port,
                                          span<const byte> server_public_key,
-                                         uint32_t max_frame_bytes) {
-    auto raw = connect_tcp_raw(host, port);
+                                         uint32_t max_frame_bytes,
+                                         uint32_t io_timeout_ms) {
+    auto raw = connect_tcp_raw(host, port, io_timeout_ms);
     if (!raw) return unexpected(raw.error());
     return SecureChannel::connect(move(*raw), server_public_key, max_frame_bytes);
 }

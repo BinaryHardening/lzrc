@@ -61,6 +61,11 @@ Result<vector<ParsedEntry>> parse_vault_directory(span<const byte> plaintext) {
     const uint32_t count = detail::get_u32(plaintext.data() + offset);
     offset += 4;
 
+    constexpr size_t min_entry_header_bytes = 4 + 1 + 8 + 32;
+    if (count > (plaintext.size() - offset) / min_entry_header_bytes) {
+        return unexpected(Error(ErrorCode::malformed_envelope, "vault entry count exceeds payload bounds"));
+    }
+
     vector<ParsedEntry> entries;
     entries.reserve(count);
 

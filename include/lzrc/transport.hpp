@@ -17,6 +17,7 @@ namespace lzrc {
 using namespace std;
 
 inline constexpr uint32_t transport_default_max_frame_bytes = 4 * 1024 * 1024;
+inline constexpr uint32_t transport_default_io_timeout_ms = 30000;
 
 // Abstract byte-stream transport for pipes, sockets, IPC channels, or custom I/O.
 // Implementations must read/write all requested bytes or return an io_error.
@@ -86,12 +87,14 @@ public:
     [[nodiscard]] uint16_t local_port() const noexcept { return port_; }
 
     // Accepts a raw TCP connection (useful for proxies or custom framing).
-    [[nodiscard]] Result<unique_ptr<ByteStream>> accept_raw();
+    [[nodiscard]] Result<unique_ptr<ByteStream>> accept_raw(
+        uint32_t io_timeout_ms = transport_default_io_timeout_ms);
 
     // Accepts a TCP connection and completes the server-side ML-KEM-1024 handshake.
     [[nodiscard]] Result<SecureChannel> accept_secure(
         span<const byte> server_secret_key,
-        uint32_t max_frame_bytes = transport_default_max_frame_bytes);
+        uint32_t max_frame_bytes = transport_default_max_frame_bytes,
+        uint32_t io_timeout_ms = transport_default_io_timeout_ms);
 
     void close() noexcept;
 
@@ -101,13 +104,17 @@ private:
 };
 
 // Connects to an IPv4 TCP endpoint and returns a raw ByteStream.
-[[nodiscard]] Result<unique_ptr<ByteStream>> connect_tcp_raw(string_view host, uint16_t port);
+[[nodiscard]] Result<unique_ptr<ByteStream>> connect_tcp_raw(
+    string_view host,
+    uint16_t port,
+    uint32_t io_timeout_ms = transport_default_io_timeout_ms);
 
 // Connects to an IPv4 TCP endpoint and completes the client-side ML-KEM-1024 handshake.
 [[nodiscard]] Result<SecureChannel> connect_tcp_secure(
     string_view host,
     uint16_t port,
     span<const byte> server_public_key,
-    uint32_t max_frame_bytes = transport_default_max_frame_bytes);
+    uint32_t max_frame_bytes = transport_default_max_frame_bytes,
+    uint32_t io_timeout_ms = transport_default_io_timeout_ms);
 
 } // namespace lzrc

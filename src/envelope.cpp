@@ -115,6 +115,9 @@ Result<SecureVector> open_envelope(span<const byte> recipient_secret_key,
     if (header[9] != byte{envelope_suite}) {
         return unexpected(Error(ErrorCode::unsupported_version, "unsupported envelope suite"));
     }
+    if (header[10] != byte{0} || header[11] != byte{0}) {
+        return unexpected(Error(ErrorCode::malformed_envelope, "envelope header has unsupported flags"));
+    }
 
     const uint64_t ciphertext_length = detail::get_u64(header.data() + ciphertext_length_offset);
     const uint32_t kem_ciphertext_length = detail::get_u32(header.data() + kem_ciphertext_length_offset);
@@ -124,8 +127,8 @@ Result<SecureVector> open_envelope(span<const byte> recipient_secret_key,
     if (ciphertext_length < 16) {
         return unexpected(Error(ErrorCode::malformed_envelope, "ciphertext is shorter than its tag"));
     }
-    const uint64_t expected_size = envelope_header_bytes + kem_ciphertext_length + ciphertext_length;
-    if (expected_size != envelope.size()) {
+    const size_t prefix_size = envelope_header_bytes + static_cast<size_t>(kem_ciphertext_length);
+    if (envelope.size() < prefix_size || ciphertext_length != static_cast<uint64_t>(envelope.size() - prefix_size)) {
         return unexpected(Error(ErrorCode::malformed_envelope, "envelope length does not match its header"));
     }
 

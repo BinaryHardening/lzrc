@@ -8,6 +8,7 @@ set(LZRC_TEST_SOURCES
     test_license_vault.cpp
     test_timing.cpp
     test_transport.cpp
+    test_attacks.cpp
     test_capi.cpp)
 
 foreach(source IN LISTS LZRC_TEST_SOURCES)

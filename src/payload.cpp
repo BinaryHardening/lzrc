@@ -294,9 +294,10 @@ Result<SecureVector> seal_payload(span<const byte> recipient_public_key,
     size_t offset = 0;
     while (offset < plaintext.size() || index == 0) {
         const size_t take = min(chunk_size, plaintext.size() - offset);
+        const bool is_final = (offset + take == plaintext.size());
         auto chunk = seal_chunk(*context,
                                 index,
-                                offset + take == plaintext.size(),
+                                is_final,
                                 plaintext.subspan(offset, take),
                                 associated_data);
         if (!chunk) {
@@ -304,6 +305,9 @@ Result<SecureVector> seal_payload(span<const byte> recipient_public_key,
         }
         output.append(chunk->as_span());
         offset += take;
+        if (!is_final && index == numeric_limits<uint32_t>::max()) {
+            return unexpected(Error(ErrorCode::invalid_argument, "payload chunk index exhausted"));
+        }
         ++index;
     }
     return output;
@@ -331,7 +335,7 @@ Result<SecureVector> open_payload(span<const byte> recipient_secret_key,
         const span<const byte> chunk_header = sealed_payload.subspan(offset, payload_chunk_header_bytes);
         offset += payload_chunk_header_bytes;
         const uint32_t sealed_length = detail::get_u32(chunk_header.data() + chunk_length_offset);
-        if (sealed_length < 16 || offset + sealed_length > sealed_payload.size()) {
+        if (sealed_length < 16 || sealed_length > sealed_payload.size() - offset) {
             return unexpected(Error(ErrorCode::malformed_envelope, "payload chunk length is out of bounds"));
         }
         const span<const byte> sealed_data = sealed_payload.subspan(offset, sealed_length);
@@ -401,6 +405,9 @@ Result<void> seal_stream(span<const byte> recipient_public_key,
                 return unexpected(Error(ErrorCode::io_error, "failed to write payload chunk"));
             }
             written += static_cast<uint64_t>(got);
+            if (!final && index == numeric_limits<uint32_t>::max()) {
+                return unexpected(Error(ErrorCode::invalid_argument, "payload chunk index exhausted"));
+            }
             ++index;
         }
         if (final) {

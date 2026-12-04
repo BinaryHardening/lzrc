@@ -144,6 +144,9 @@ Result<SecureVector> open_record(span<const byte> key,
     if (record[record_type_offset] != byte{record_type_data}) {
         return unexpected(Error(ErrorCode::malformed_envelope, "unsupported session record type"));
     }
+    if (record[10] != byte{0} || record[11] != byte{0}) {
+        return unexpected(Error(ErrorCode::malformed_envelope, "session record has unsupported flags"));
+    }
     const uint64_t sequence = detail::get_u64(record.data() + record_sequence_offset);
     if (sequence != expected_sequence) {
         return unexpected(Error(ErrorCode::authentication_failed, "session record is out of order or replayed"));
@@ -213,6 +216,9 @@ Result<SessionAccept> SessionFactory::accept(span<const byte> responder_secret_k
     if (client_hello[9] != byte{session_suite}) {
         return unexpected(Error(ErrorCode::unsupported_version, "unsupported session suite"));
     }
+    if (client_hello[10] != byte{0} || client_hello[11] != byte{0}) {
+        return unexpected(Error(ErrorCode::malformed_envelope, "client hello has unsupported flags"));
+    }
 
     const span<const byte> client_random = client_hello.subspan(hello_client_random_offset, 32);
     const span<const byte> kem_ciphertext = client_hello.subspan(hello_kem_ciphertext_offset,
@@ -270,6 +276,12 @@ Result<void> Session::finish(span<const byte> server_reply) {
     if (server_reply[9] != byte{session_suite}) {
         return unexpected(Error(ErrorCode::unsupported_version, "unsupported session suite"));
     }
+    if (server_reply[10] != byte{0} || server_reply[11] != byte{0}) {
+        return unexpected(Error(ErrorCode::malformed_envelope, "server reply has unsupported flags"));
+    }
+    if (pending_hello_.size() != session_hello_bytes) {
+        return unexpected(Error(ErrorCode::invalid_argument, "session handshake state is already consumed"));
+    }
 
     const span<const byte> server_random = server_reply.subspan(reply_server_random_offset, 32);
     const span<const byte> client_random = pending_hello_.as_span().subspan(hello_client_random_offset, 32);
@@ -277,8 +289,11 @@ Result<void> Session::finish(span<const byte> server_reply) {
     DerivedKeys keys = derive_keys(pending_secret_.as_span(), client_random, server_random);
     const Digest256 expected_confirmation = hmac_sha256(keys.confirmation_key.as_span(),
                                                         span<const byte>(transcript.data(), transcript.size()));
-    if (!constant_time_equal(expected_confirmation,
-                             server_reply.subspan(reply_confirmation_offset, 32))) {
+    const bool valid = constant_time_equal(expected_confirmation,
+                                           server_reply.subspan(reply_confirmation_offset, 32));
+    pending_secret_.raw().fill(byte{0});
+    pending_hello_.clear();
+    if (!valid) {
         return unexpected(Error(ErrorCode::authentication_failed, "server confirmation did not verify"));
     }
 
@@ -287,8 +302,6 @@ Result<void> Session::finish(span<const byte> server_reply) {
     send_nonce_prefix_ = move(keys.initiator_to_responder_nonce);
     recv_nonce_prefix_ = move(keys.responder_to_initiator_nonce);
     transcript_ = transcript;
-    pending_secret_.raw().fill(byte{0});
-    pending_hello_.clear();
     established_ = true;
     return {};
 }
@@ -314,6 +327,9 @@ Result<SecureVector> Session::send(span<const byte> plaintext) {
 Result<SecureVector> Session::receive(span<const byte> record) {
     if (!established_) {
         return unexpected(Error(ErrorCode::invalid_argument, "session is not established"));
+    }
+    if (recv_sequence_ == numeric_limits<uint64_t>::max()) {
+        return unexpected(Error(ErrorCode::invalid_argument, "session receive sequence is exhausted"));
     }
     auto plaintext = open_record(recv_key_.as_span(),
                                  recv_nonce_prefix_.as_span(),
