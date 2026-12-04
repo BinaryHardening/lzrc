@@ -11,6 +11,7 @@
 #include "lzrc/crypto.hpp"
 #include "lzrc/envelope.hpp"
 #include "lzrc/error.hpp"
+#include "lzrc/hybrid.hpp"
 #include "lzrc/license.hpp"
 #include "lzrc/mlkem1024.hpp"
 #include "lzrc/payload.hpp"
@@ -594,6 +595,66 @@ int32_t lzrc_vault_open_licensed_entry(const uint8_t* secret_key,
     if (status != 0) {
         set_error(error, ErrorCode::internal_error, "allocation failed");
     }
+    return status;
+}
+
+int32_t lzrc_hybrid_keypair_generate(uint8_t* public_key,
+                                     uint8_t* secret_key,
+                                     lzrc_error* error) {
+    clear_error(error);
+    if (public_key == nullptr || secret_key == nullptr) {
+        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_hybrid_keypair_generate");
+        return -2;
+    }
+    auto kp = hybrid_generate();
+    if (!kp) return fail(error, kp.error());
+    memcpy(public_key, kp->public_key.data(), LZRC_HYBRID_PUBLIC_KEY_BYTES);
+    memcpy(secret_key, kp->secret_key.data(), LZRC_HYBRID_SECRET_KEY_BYTES);
+    return 0;
+}
+
+int32_t lzrc_hybrid_seal_envelope(const uint8_t* public_key,
+                                  const uint8_t* plaintext,
+                                  size_t plaintext_len,
+                                  const uint8_t* associated_data,
+                                  size_t associated_data_len,
+                                  lzrc_buffer* output,
+                                  lzrc_error* error) {
+    clear_error(error);
+    if (public_key == nullptr || output == nullptr ||
+        (plaintext == nullptr && plaintext_len != 0) ||
+        (associated_data == nullptr && associated_data_len != 0)) {
+        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_hybrid_seal_envelope");
+        return -2;
+    }
+    auto sealed = hybrid_seal_envelope(view(public_key, LZRC_HYBRID_PUBLIC_KEY_BYTES),
+                                       view(plaintext, plaintext_len),
+                                       view(associated_data, associated_data_len));
+    if (!sealed) return fail(error, sealed.error());
+    const int32_t status = copy_out(*sealed, output);
+    if (status != 0) set_error(error, ErrorCode::internal_error, "allocation failed");
+    return status;
+}
+
+int32_t lzrc_hybrid_open_envelope(const uint8_t* secret_key,
+                                  const uint8_t* envelope,
+                                  size_t envelope_len,
+                                  const uint8_t* associated_data,
+                                  size_t associated_data_len,
+                                  lzrc_buffer* output,
+                                  lzrc_error* error) {
+    clear_error(error);
+    if (secret_key == nullptr || envelope == nullptr || output == nullptr ||
+        (associated_data == nullptr && associated_data_len != 0)) {
+        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_hybrid_open_envelope");
+        return -2;
+    }
+    auto opened = hybrid_open_envelope(view(secret_key, LZRC_HYBRID_SECRET_KEY_BYTES),
+                                       view(envelope, envelope_len),
+                                       view(associated_data, associated_data_len));
+    if (!opened) return fail(error, opened.error());
+    const int32_t status = copy_out(*opened, output);
+    if (status != 0) set_error(error, ErrorCode::internal_error, "allocation failed");
     return status;
 }
 

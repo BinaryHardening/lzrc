@@ -25,15 +25,16 @@ ML-KEM-1024 is used strictly as a key encapsulation mechanism (1,568-byte encaps
 ## Capabilities
 
 - Envelopes (`include/lzrc/envelope.hpp`): one-shot ML-KEM-1024 + HKDF-SHA-256 + ChaCha20-Poly1305 sealing for configurations, tokens, licenses, and small messages, with optional associated data.
+- Hybrid X25519 + ML-KEM-1024 (`include/lzrc/hybrid.hpp`): zero-dependency constant-time RFC 7748 X25519 combined with FIPS 203 ML-KEM-1024 via an IND-CCA2 HKDF combiner (remains secure as long as either X25519 or ML-KEM-1024 holds, with low-order point rejection).
 - Protected strings (`include/lzrc/strings.hpp`): build-time sealing of string literals and C++ source code generation (`protect_string_as_cpp_source`) so plaintext strings do not appear in compiled binaries.
 - Chunked payloads (`include/lzrc/payload.hpp`): authenticated multi-chunk sealing for larger binaries, sections, or resource blobs with per-chunk nonces and final-chunk binding.
 - Device-bound PQ licenses (`include/lzrc/license.hpp`): encrypted, authenticated software license entitlements bound to a product ID, optional device hash, validity window (`not_before` / `expires_at`), and 64-bit feature bitmask — keeping customer IDs, tiers, and flags confidential at rest.
 - In-memory encrypted asset vault (`include/lzrc/vault.hpp`): multi-asset `.lzvault` container for AI model weights, shaders, plugins, or rulesets that unseals individual named assets directly into zeroizing RAM (`SecureVector`) without writing plaintext to disk, with optional license-gated opening (`open_licensed_vault_entry`).
-- Sessions (`include/lzrc/session.hpp`): responder-authenticated ML-KEM-1024 handshake producing separate initiator-to-responder and responder-to-initiator traffic keys with monotonic sequence numbers for replay protection.
-- Post-quantum TCP and pipe transport (`include/lzrc/transport.hpp`): zero-dependency cross-platform framed encrypted channel (`SecureChannel`, `TcpListener`, `connect_tcp_secure`, and abstract `ByteStream` for OS pipes, Unix sockets, or IPC) with length-prefix DoS limits, active MITM detection, and replay rejection.
-- Constant-time verification (`tests/test_timing.cpp`): automated Welch's t-test (`dudect`-style) checking `constant_time_equal` and `mlkem1024_decapsulate` (valid vs implicit-rejection ciphertexts) in CI.
+- Sessions with PQ forward-secret rekeying (`include/lzrc/session.hpp`): responder-authenticated ML-KEM-1024 handshake producing separate directional traffic keys with monotonic sequence replay protection plus mid-session `rekey_initiate` / `rekey_accept` ratcheting for Post-Compromise Security.
+- Post-quantum TCP and pipe transport (`include/lzrc/transport.hpp`): zero-dependency cross-platform framed encrypted channel (`SecureChannel`, `TcpListener`, `connect_tcp_secure`, and abstract `ByteStream` for OS pipes, Unix sockets, or IPC) with length-prefix DoS limits, socket timeouts against Slowloris stalls, active MITM detection, and replay rejection.
+- Constant-time & adversarial verification (`tests/test_timing.cpp`, `tests/test_attacks.cpp`): automated Welch's t-test (`dudect`-style) on `constant_time_equal` and `mlkem1024_decapsulate` plus regression coverage for integer-overflow headers, chunk reordering/truncation, session reflection, oversized frames, and Slowloris stalls.
 - C ABI (`include/lzrc/lzrc.h`): flat `extern "C"` interface with structured `lzrc_error` reporting and explicit buffer/session lifetime management.
-- CLI (`tools/main.cpp`): `lzrc` binary for key generation, fingerprints, sealing and opening files or text, generating protected C++ string literals, and running a session handshake demo.
+- CLI (`tools/main.cpp`): `lzrc` binary for key generation, fingerprints, sealing and opening files or text, generating protected C++ string literals, issuing/verifying PQ licenses, packing/unpacking `.lzvault` containers, running encrypted TCP `serve`/`connect`, and session demos.
 
 ## Installation and building
 

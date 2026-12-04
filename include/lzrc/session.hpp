@@ -44,6 +44,15 @@ public:
     [[nodiscard]] Result<SecureVector> receive(span<const byte> record);
     [[nodiscard]] Result<SecureVector> send_text(string_view text);
 
+    // Mid-session post-quantum forward-secret rekeying (Post-Compromise Security).
+    // Initiator encapsulates a fresh ML-KEM-1024 secret, sends it inside an
+    // authenticated session record, and both peers ratchet into new directional
+    // keys and reset sequence numbers.
+    [[nodiscard]] Result<SecureVector> rekey_initiate(span<const byte> peer_public_key);
+    [[nodiscard]] Result<void> rekey_accept(span<const byte> own_secret_key,
+                                            span<const byte> rekey_record);
+    [[nodiscard]] uint64_t epoch() const noexcept { return epoch_; }
+
 private:
     friend struct SessionFactory;
 
@@ -62,6 +71,7 @@ private:
     SecureVector pending_hello_{};
     uint64_t send_sequence_{0};
     uint64_t recv_sequence_{0};
+    uint64_t epoch_{0};
     bool established_{false};
 };
 
