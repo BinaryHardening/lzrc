@@ -346,4 +346,120 @@ Result<SecureVector> Session::send_text(string_view text) {
     return send(span<const byte>(reinterpret_cast<const byte*>(text.data()), text.size()));
 }
 
+Result<SecureVector> Session::rekey_initiate(span<const byte> peer_public_key) {
+    if (!established_) {
+        return unexpected(Error(ErrorCode::invalid_argument, "session is not established"));
+    }
+    auto enc = mlkem1024_encapsulate(peer_public_key);
+    if (!enc) return unexpected(enc.error());
+
+    // Transmit the fresh ML-KEM-1024 ciphertext authenticated under current session keys.
+    auto record = send(span<const byte>(enc->ciphertext));
+    if (!record) return unexpected(record.error());
+
+    // Ratchet both directional keys using (send_key || recv_key || new_mlkem_ss)
+    // and bind the new ML-KEM ciphertext into the transcript.
+    SecureVector ikm(32 + 32 + 32);
+    if (role_ == Role::initiator) {
+        memcpy(ikm.data(), send_key_.data(), 32);
+        memcpy(ikm.data() + 32, recv_key_.data(), 32);
+    } else {
+        memcpy(ikm.data(), recv_key_.data(), 32);
+        memcpy(ikm.data() + 32, send_key_.data(), 32);
+    }
+    memcpy(ikm.data() + 64, enc->shared_secret.data(), 32);
+
+    SecureVector next_tx(transcript_.size() + enc->ciphertext.size());
+    memcpy(next_tx.data(), transcript_.data(), transcript_.size());
+    memcpy(next_tx.data() + transcript_.size(), enc->ciphertext.data(), enc->ciphertext.size());
+    const Digest256 new_transcript = sha256(next_tx.as_span());
+
+    const string_view rekey_info = "LZRC-MLKEM/v1/rekey";
+    SecureVector prk = hkdf_sha256(
+        ikm.as_span(),
+        span<const byte>(new_transcript.data(), new_transcript.size()),
+        span<const byte>(reinterpret_cast<const byte*>(rekey_info.data()), rekey_info.size()),
+        32);
+
+    SecureVector i2s_k = expand_label(prk.as_span(), "LZRC-MLKEM/v1/i2s-key", 32);
+    SecureVector s2i_k = expand_label(prk.as_span(), "LZRC-MLKEM/v1/s2i-key", 32);
+    SecureVector i2s_n = expand_label(prk.as_span(), "LZRC-MLKEM/v1/i2s-nonce", 4);
+    SecureVector s2i_n = expand_label(prk.as_span(), "LZRC-MLKEM/v1/s2i-nonce", 4);
+
+    if (role_ == Role::initiator) {
+        memcpy(send_key_.data(), i2s_k.data(), 32);
+        memcpy(recv_key_.data(), s2i_k.data(), 32);
+        memcpy(send_nonce_prefix_.data(), i2s_n.data(), 4);
+        memcpy(recv_nonce_prefix_.data(), s2i_n.data(), 4);
+    } else {
+        memcpy(send_key_.data(), s2i_k.data(), 32);
+        memcpy(recv_key_.data(), i2s_k.data(), 32);
+        memcpy(send_nonce_prefix_.data(), s2i_n.data(), 4);
+        memcpy(recv_nonce_prefix_.data(), i2s_n.data(), 4);
+    }
+    transcript_ = new_transcript;
+    send_sequence_ = 0;
+    recv_sequence_ = 0;
+    ++epoch_;
+    return record;
+}
+
+Result<void> Session::rekey_accept(span<const byte> own_secret_key, span<const byte> rekey_record) {
+    if (!established_) {
+        return unexpected(Error(ErrorCode::invalid_argument, "session is not established"));
+    }
+    auto ct = receive(rekey_record);
+    if (!ct) return unexpected(ct.error());
+    if (ct->size() != mlkem1024_ciphertext_bytes) {
+        return unexpected(Error(ErrorCode::invalid_ciphertext, "rekey record did not contain an ML-KEM-1024 ciphertext"));
+    }
+
+    auto ss = mlkem1024_decapsulate(ct->as_span(), own_secret_key);
+    if (!ss) return unexpected(ss.error());
+
+    SecureVector ikm(32 + 32 + 32);
+    if (role_ == Role::initiator) {
+        memcpy(ikm.data(), send_key_.data(), 32);
+        memcpy(ikm.data() + 32, recv_key_.data(), 32);
+    } else {
+        memcpy(ikm.data(), recv_key_.data(), 32);
+        memcpy(ikm.data() + 32, send_key_.data(), 32);
+    }
+    memcpy(ikm.data() + 64, ss->data(), 32);
+
+    SecureVector next_tx(transcript_.size() + ct->size());
+    memcpy(next_tx.data(), transcript_.data(), transcript_.size());
+    memcpy(next_tx.data() + transcript_.size(), ct->data(), ct->size());
+    const Digest256 new_transcript = sha256(next_tx.as_span());
+
+    const string_view rekey_info = "LZRC-MLKEM/v1/rekey";
+    SecureVector prk = hkdf_sha256(
+        ikm.as_span(),
+        span<const byte>(new_transcript.data(), new_transcript.size()),
+        span<const byte>(reinterpret_cast<const byte*>(rekey_info.data()), rekey_info.size()),
+        32);
+
+    SecureVector i2s_k = expand_label(prk.as_span(), "LZRC-MLKEM/v1/i2s-key", 32);
+    SecureVector s2i_k = expand_label(prk.as_span(), "LZRC-MLKEM/v1/s2i-key", 32);
+    SecureVector i2s_n = expand_label(prk.as_span(), "LZRC-MLKEM/v1/i2s-nonce", 4);
+    SecureVector s2i_n = expand_label(prk.as_span(), "LZRC-MLKEM/v1/s2i-nonce", 4);
+
+    if (role_ == Role::initiator) {
+        memcpy(send_key_.data(), i2s_k.data(), 32);
+        memcpy(recv_key_.data(), s2i_k.data(), 32);
+        memcpy(send_nonce_prefix_.data(), i2s_n.data(), 4);
+        memcpy(recv_nonce_prefix_.data(), s2i_n.data(), 4);
+    } else {
+        memcpy(send_key_.data(), s2i_k.data(), 32);
+        memcpy(recv_key_.data(), i2s_k.data(), 32);
+        memcpy(send_nonce_prefix_.data(), s2i_n.data(), 4);
+        memcpy(recv_nonce_prefix_.data(), i2s_n.data(), 4);
+    }
+    transcript_ = new_transcript;
+    send_sequence_ = 0;
+    recv_sequence_ = 0;
+    ++epoch_;
+    return {};
+}
+
 } // namespace lzrc

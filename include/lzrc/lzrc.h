@@ -32,6 +32,9 @@ extern "C" {
 #define LZRC_CIPHERTEXT_BYTES 1568
 #define LZRC_SHARED_SECRET_BYTES 32
 #define LZRC_SEED_BYTES 64
+#define LZRC_HYBRID_PUBLIC_KEY_BYTES 1600
+#define LZRC_HYBRID_SECRET_KEY_BYTES 3200
+#define LZRC_HYBRID_CIPHERTEXT_BYTES 1600
 #define LZRC_ERROR_MESSAGE_BYTES 256
 
 typedef struct lzrc_error {
@@ -194,6 +197,27 @@ LZRC_API int32_t lzrc_vault_open_licensed_entry(const uint8_t* secret_key,
                                                 const char* label,
                                                 lzrc_buffer* output,
                                                 lzrc_error* error);
+
+/* Hybrid X25519 + ML-KEM-1024 envelopes. */
+LZRC_API int32_t lzrc_hybrid_keypair_generate(uint8_t* public_key,
+                                              uint8_t* secret_key,
+                                              lzrc_error* error);
+
+LZRC_API int32_t lzrc_hybrid_seal_envelope(const uint8_t* public_key,
+                                           const uint8_t* plaintext,
+                                           size_t plaintext_len,
+                                           const uint8_t* associated_data,
+                                           size_t associated_data_len,
+                                           lzrc_buffer* output,
+                                           lzrc_error* error);
+
+LZRC_API int32_t lzrc_hybrid_open_envelope(const uint8_t* secret_key,
+                                           const uint8_t* envelope,
+                                           size_t envelope_len,
+                                           const uint8_t* associated_data,
+                                           size_t associated_data_len,
+                                           lzrc_buffer* output,
+                                           lzrc_error* error);
 
 #ifdef __cplusplus
 }

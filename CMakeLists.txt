@@ -50,11 +50,14 @@ set(LZRC_SOURCES
     src/capi.cpp
     src/crypto.cpp
     src/envelope.cpp
+    src/hybrid.cpp
     src/license.cpp
+    src/mesh.cpp
     src/mlkem.cpp
     src/payload.cpp
     src/session.cpp
     src/strings.cpp
+    src/threshold.cpp
     src/transport.cpp
     src/vault.cpp)
 
@@ -63,13 +66,16 @@ set(LZRC_PUBLIC_HEADERS
     include/lzrc/crypto.hpp
     include/lzrc/envelope.hpp
     include/lzrc/error.hpp
+    include/lzrc/hybrid.hpp
     include/lzrc/license.hpp
     include/lzrc/lzrc.h
+    include/lzrc/mesh.hpp
     include/lzrc/mlkem1024.hpp
     include/lzrc/payload.hpp
     include/lzrc/secure.hpp
     include/lzrc/session.hpp
     include/lzrc/strings.hpp
+    include/lzrc/threshold.hpp
     include/lzrc/transport.hpp
     include/lzrc/vault.hpp)
 

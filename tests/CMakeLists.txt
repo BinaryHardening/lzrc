@@ -9,6 +9,8 @@ set(LZRC_TEST_SOURCES
     test_timing.cpp
     test_transport.cpp
     test_attacks.cpp
+    test_hybrid_rekey.cpp
+    test_threshold_mesh.cpp
     test_capi.cpp)
 
 foreach(source IN LISTS LZRC_TEST_SOURCES)
