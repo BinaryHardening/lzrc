@@ -50,7 +50,9 @@ set(LZRC_SOURCES
     src/capi.cpp
     src/crypto.cpp
     src/envelope.cpp
+    src/group.cpp
     src/hybrid.cpp
+    src/ledger.cpp
     src/license.cpp
     src/mesh.cpp
     src/mlkem.cpp
@@ -66,7 +68,9 @@ set(LZRC_PUBLIC_HEADERS
     include/lzrc/crypto.hpp
     include/lzrc/envelope.hpp
     include/lzrc/error.hpp
+    include/lzrc/group.hpp
     include/lzrc/hybrid.hpp
+    include/lzrc/ledger.hpp
     include/lzrc/license.hpp
     include/lzrc/lzrc.h
     include/lzrc/mesh.hpp
