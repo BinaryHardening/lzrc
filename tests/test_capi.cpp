@@ -131,6 +131,83 @@ void test_encoding() {
     lzrc_buffer_free(hex);
 }
 
+void test_shellcode_c_abi() {
+    array<uint8_t, LZRC_PUBLIC_KEY_BYTES> public_key{};
+    array<uint8_t, LZRC_SECRET_KEY_BYTES> secret_key{};
+    lzrc_error error{};
+    CHECK(lzrc_keypair_generate(public_key.data(), secret_key.data(), &error) == 0);
+
+    const string image = "\x90\x90\xC3-capi-shellcode";
+    const char* claim_keys[] = {"domain", "host"};
+    const char* claim_values[] = {"lab.corp.internal", "app-01"};
+
+    lzrc_buffer sealed{};
+    CHECK(lzrc_seal_shellcode(public_key.data(),
+                              reinterpret_cast<const uint8_t*>(image.data()),
+                              image.size(),
+                              LZRC_SHELLCODE_FLAG_ENV_BOUND,
+                              1000,
+                              2000,
+                              "ENG-CAPI-01",
+                              claim_keys,
+                              claim_values,
+                              2,
+                              &sealed,
+                              &error) == 0);
+    CHECK(sealed.len != 0);
+
+    lzrc_buffer opened{};
+    CHECK(lzrc_open_shellcode(secret_key.data(),
+                              sealed.data,
+                              sealed.len,
+                              LZRC_SHELLCODE_FLAG_ENV_BOUND,
+                              1500,
+                              "ENG-CAPI-01",
+                              claim_keys,
+                              claim_values,
+                              2,
+                              &opened,
+                              &error) == 0);
+    CHECK(opened.len == image.size());
+    CHECK(opened.len == 0 || memcmp(opened.data, image.data(), image.size()) == 0);
+
+    // Wrong environmental claim is rejected and leaves no output buffer.
+    claim_values[1] = "app-02";
+    lzrc_buffer denied{};
+    CHECK(lzrc_open_shellcode(secret_key.data(),
+                              sealed.data,
+                              sealed.len,
+                              LZRC_SHELLCODE_FLAG_ENV_BOUND,
+                              1500,
+                              "ENG-CAPI-01",
+                              claim_keys,
+                              claim_values,
+                              2,
+                              &denied,
+                              &error) != 0);
+    CHECK(denied.data == nullptr);
+    CHECK(error.code != 0);
+    claim_values[1] = "app-01";
+
+    // Invalid argument combinations are rejected.
+    lzrc_buffer invalid{};
+    CHECK(lzrc_seal_shellcode(public_key.data(),
+                              nullptr,
+                              0,
+                              0,
+                              0,
+                              0,
+                              nullptr,
+                              nullptr,
+                              nullptr,
+                              0,
+                              &invalid,
+                              &error) != 0);
+
+    lzrc_buffer_free(sealed);
+    lzrc_buffer_free(opened);
+}
+
 void test_invalid_arguments() {
     lzrc_error error{};
     lzrc_buffer output{};
@@ -146,6 +223,7 @@ int main() {
     test_envelope_round_trip();
     test_session();
     test_encoding();
+    test_shellcode_c_abi();
     test_invalid_arguments();
     return lzrc::test::summary("test_capi");
 }

@@ -18,6 +18,7 @@ enum class PageAccess : uint8_t {
     read_write = 0,
     read_only = 1,
     no_access = 2,
+    read_execute = 3,
 };
 
 // OS-backed memory region flanked by hardware NOACCESS guard pages, locked
@@ -37,6 +38,7 @@ public:
     [[nodiscard]] Result<void> protect_noaccess() noexcept;
     [[nodiscard]] Result<void> protect_readonly() noexcept;
     [[nodiscard]] Result<void> protect_readwrite() noexcept;
+    [[nodiscard]] Result<void> protect_executable() noexcept;
 
     [[nodiscard]] byte* data() noexcept { return data_; }
     [[nodiscard]] const byte* data() const noexcept { return data_; }

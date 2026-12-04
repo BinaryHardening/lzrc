@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Added hardened shellcode protection (`seal_shellcode` / `open_shellcode` / `open_shellcode_image`, `shellcode_inspect`) with ML-KEM-1024 recipient keys, engagement and environmental claim binding, authenticated time windows, optional single-use replay protection, 64 MiB size limits, and guarded read/execute image opening.
+- Added `lzrc_seal_shellcode` / `lzrc_open_shellcode` to the C ABI.
+- Added executable page protection (`PageAccess::read_execute`, `GuardedBuffer::protect_executable`) to `memguard.hpp`.
+- Added `test_shellcode.cpp` and C ABI coverage for round trips, wrong keys, tampering, policy mismatch, time windows, claim mismatch, size limits, and single-use behavior.
+
 ## v1.0.0 - 2026-12-03
 
 Release: https://github.com/BinaryHardening/lzrc/releases/tag/v1.0.0

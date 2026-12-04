@@ -16,6 +16,7 @@
 #include "lzrc/mlkem1024.hpp"
 #include "lzrc/payload.hpp"
 #include "lzrc/session.hpp"
+#include "lzrc/shellcode.hpp"
 #include "lzrc/vault.hpp"
 
 using namespace lzrc;
@@ -95,6 +96,41 @@ int32_t copy_out(string_view source, lzrc_buffer* output) noexcept {
     output->data = memory;
     output->len = source.size();
     return 0;
+}
+
+bool fill_shellcode_policy(ShellcodePolicy& policy,
+                           uint32_t flags,
+                           uint64_t not_before,
+                           uint64_t expires_at,
+                           const char* engagement_id,
+                           const char* const* claim_keys,
+                           const char* const* claim_values,
+                           size_t claim_count,
+                           lzrc_error* error) {
+    policy.flags = flags;
+    policy.not_before = not_before;
+    policy.expires_at = expires_at;
+    if (engagement_id != nullptr) {
+        policy.engagement_id = engagement_id;
+    }
+    if (claim_count == 0) {
+        return true;
+    }
+    if (claim_keys == nullptr || claim_values == nullptr) {
+        set_error(error, ErrorCode::invalid_argument,
+                  "claim_keys and claim_values are required when claim_count is non-zero");
+        return false;
+    }
+    policy.claims.reserve(claim_count);
+    for (size_t index = 0; index < claim_count; ++index) {
+        if (claim_keys[index] == nullptr || claim_values[index] == nullptr) {
+            set_error(error, ErrorCode::invalid_argument,
+                      "shellcode claim keys and values must not be null");
+            return false;
+        }
+        policy.claims.emplace_back(claim_keys[index], claim_values[index]);
+    }
+    return true;
 }
 
 } // namespace
@@ -262,6 +298,76 @@ int32_t lzrc_open_payload(const uint8_t* secret_key,
     auto opened = open_payload(view(secret_key, LZRC_SECRET_KEY_BYTES),
                                view(sealed_payload, sealed_len),
                                view(associated_data, associated_data_len));
+    if (!opened) {
+        return fail(error, opened.error());
+    }
+    const int32_t status = copy_out(*opened, output);
+    if (status != 0) {
+        set_error(error, ErrorCode::internal_error, "allocation failed");
+    }
+    return status;
+}
+
+int32_t lzrc_seal_shellcode(const uint8_t* public_key,
+                            const uint8_t* shellcode,
+                            size_t shellcode_len,
+                            uint32_t flags,
+                            uint64_t not_before,
+                            uint64_t expires_at,
+                            const char* engagement_id,
+                            const char* const* claim_keys,
+                            const char* const* claim_values,
+                            size_t claim_count,
+                            lzrc_buffer* output,
+                            lzrc_error* error) {
+    clear_error(error);
+    if (public_key == nullptr || shellcode == nullptr || shellcode_len == 0 || output == nullptr) {
+        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_seal_shellcode");
+        return -2;
+    }
+    ShellcodePolicy policy;
+    if (!fill_shellcode_policy(policy, flags, not_before, expires_at, engagement_id,
+                               claim_keys, claim_values, claim_count, error)) {
+        return -2;
+    }
+    auto sealed = seal_shellcode(view(public_key, LZRC_PUBLIC_KEY_BYTES),
+                                 view(shellcode, shellcode_len),
+                                 policy);
+    if (!sealed) {
+        return fail(error, sealed.error());
+    }
+    const int32_t status = copy_out(*sealed, output);
+    if (status != 0) {
+        set_error(error, ErrorCode::internal_error, "allocation failed");
+    }
+    return status;
+}
+
+int32_t lzrc_open_shellcode(const uint8_t* secret_key,
+                            const uint8_t* sealed,
+                            size_t sealed_len,
+                            uint32_t flags,
+                            uint64_t current_time,
+                            const char* engagement_id,
+                            const char* const* claim_keys,
+                            const char* const* claim_values,
+                            size_t claim_count,
+                            lzrc_buffer* output,
+                            lzrc_error* error) {
+    clear_error(error);
+    if (secret_key == nullptr || sealed == nullptr || output == nullptr) {
+        set_error(error, ErrorCode::invalid_argument, "invalid argument to lzrc_open_shellcode");
+        return -2;
+    }
+    ShellcodePolicy policy;
+    if (!fill_shellcode_policy(policy, flags, 0, 0, engagement_id,
+                               claim_keys, claim_values, claim_count, error)) {
+        return -2;
+    }
+    auto opened = open_shellcode(view(secret_key, LZRC_SECRET_KEY_BYTES),
+                                 view(sealed, sealed_len),
+                                 policy,
+                                 current_time);
     if (!opened) {
         return fail(error, opened.error());
     }

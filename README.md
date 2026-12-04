@@ -26,7 +26,7 @@
 
 | Header | Purpose |
 | --- | --- |
-| `include/lzrc/memguard.hpp` | `GuardedBuffer` (OS guard pages, `VirtualLock`/`mlock`, `MADV_DONTDUMP`, page-protection toggling) and `SealedMemory` (encrypted-at-rest RAM with RAII `scoped_access` and key rotation). |
+| `include/lzrc/memguard.hpp` | `GuardedBuffer` (OS guard pages, `VirtualLock`/`mlock`, `MADV_DONTDUMP`, page-protection toggling including `protect_executable`) and `SealedMemory` (encrypted-at-rest RAM with RAII `scoped_access` and key rotation). |
 | `include/lzrc/keystore.hpp` | Authenticated password-hardened `.lzkey` keystore using PBKDF2-HMAC-SHA-256 + ChaCha20-Poly1305 with header/metadata AAD binding. |
 | `include/lzrc/threshold.hpp` | Constant-time GF(256) Shamir K-of-N secret sharing with SHA-256 commitments and per-guardian ML-KEM-1024 share sealing. |
 | `include/lzrc/selftest.hpp` | FIPS-style Power-On Self-Test (`run_self_test`) covering all primitives and NIST SP 800-90B CSPRNG health checks (`rng_health_check`). |
@@ -39,6 +39,7 @@
 | `include/lzrc/envkey.hpp` | Environmental keying (`env_seal` / `env_open`): binds ML-KEM-1024 decryption to secret target claims (domain, host, OS) and an authenticated time window for cryptographic scope enforcement. |
 | `include/lzrc/engagement.hpp` | Authorized operations safety guard (`EngagementGuard`): enforces Rules-of-Engagement target allowlists/exclusions, time windows, and an authenticated PQ emergency kill-switch while logging every decision into an encrypted `AuditLedger`. |
 | `include/lzrc/payload.hpp` | Multi-chunk authenticated sealing for large binaries and resources with per-chunk nonces and final-chunk binding. |
+| `include/lzrc/shellcode.hpp` | Executable payload protection (`seal_shellcode` / `open_shellcode`): ML-KEM-1024 key encapsulation, engagement and environmental claim binding, authenticated time windows, optional single-use replay protection, and guarded read/execute image opening (`open_shellcode_image`). |
 | `include/lzrc/strings.hpp` | Build-time string literal sealing and C++ source generation (`protect_string_as_cpp_source`). |
 | `include/lzrc/license.hpp` | Encrypted, device-bound, expiring software license tokens with 64-bit feature bitmasks. |
 | `include/lzrc/vault.hpp` | Multi-asset `.lzvault` container unsealing named assets directly into zeroizing RAM, with optional license gating. |
@@ -58,7 +59,7 @@
 
 - **C ABI** (`include/lzrc/lzrc.h`): flat `extern "C"` interface for FFI consumers.
 - **CLI** (`tools/main.cpp`): key generation, sealing/opening, C++ string protection, license issuance/verification, `.lzvault` packing, and encrypted TCP `serve`/`connect`.
-- **Verification suite** (`tests/`): NIST ACVP ML-KEM vectors, Welch's t-test constant-time checks (`test_timing.cpp`), and adversarial protocol/memory/ledger tests (`test_attacks.cpp`, `test_hardening.cpp`).
+- **Verification suite** (`tests/`): NIST ACVP ML-KEM vectors, Welch's t-test constant-time checks (`test_timing.cpp`), and adversarial protocol/memory/ledger/shellcode tests (`test_attacks.cpp`, `test_hardening.cpp`, `test_shellcode.cpp`).
 
 ## Background
 

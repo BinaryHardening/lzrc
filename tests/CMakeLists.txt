@@ -4,6 +4,7 @@ set(LZRC_TEST_SOURCES
     test_envelope.cpp
     test_payload.cpp
     test_session.cpp
+    test_shellcode.cpp
     test_strings.cpp
     test_license_vault.cpp
     test_timing.cpp
